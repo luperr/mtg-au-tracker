@@ -56,6 +56,18 @@ services:
     depends_on:
       - web
 
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    restart: always
+    privileged: true
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    ports:
+      - "192.0.2.20:8080:8080"   # only reachable from services VLAN — Prometheus at 192.0.2.20 scrapes via inter-VLAN routing
+
 volumes:
   pgdata:
   scraper_data:
