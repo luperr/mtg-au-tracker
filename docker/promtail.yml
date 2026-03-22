@@ -1,6 +1,9 @@
 server:
   http_listen_port: 9080
 
+positions:
+  filename: /tmp/positions.yaml
+
 clients:
   - url: ${LOKI_PUSH_URL}
 
