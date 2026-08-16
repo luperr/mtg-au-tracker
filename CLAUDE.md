@@ -491,6 +491,17 @@ Consequences worth remembering:
 
 
 
+`random_page_cost` (4) and `effective_io_concurrency` (1) are deliberately left alone —
+both are honest values for a single spinning mirror, and lowering either pushes the
+planner toward more random IO, which is exactly the resource in short supply.
+
+**When a query is slow here, suspect physical reads before suspecting the plan.** The
+card detail page was taking 228s on a *correctly indexed* query — `printings_card_id_idx`
+existed and was being used. It was slow purely because tens of thousands of scattered
+blocks each cost a seek. Check `pg_statio_user_tables` cache hit rate before rewriting SQL.
+
+
+
 
 
 ---
