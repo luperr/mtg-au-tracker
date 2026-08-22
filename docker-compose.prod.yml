@@ -3,6 +3,13 @@ services:
     image: postgres:16-alpine
     restart: always
     shm_size: 256mb
+    # Tune the database memory budget for the target machine.
+    command: >
+      postgres
+      -c shared_buffers=2GB
+      -c work_mem=16MB
+      -c maintenance_work_mem=256MB
+      -c max_wal_size=4GB
     logging:
       driver: json-file
       options:
