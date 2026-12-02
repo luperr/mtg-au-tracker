@@ -11,7 +11,7 @@ import { useSearchNav } from "./SearchNav";
 import { FILTER_CLEAR_CLASS, FilterGroup, selectionSummary } from "@/app/FilterGroup";
 
 /** Group order in the sidebar — most-used first. */
-const GROUP_ORDER: FacetKey[] = ["store", "set", "condition", "finish", "treatment"];
+const GROUP_ORDER: FacetKey[] = ["store", "set", "condition", "finish", "treatment", "language"];
 
 /**
  * Enum facets read best in their natural order; the rest (stores, sets) sort by
@@ -178,9 +178,17 @@ function FacetGroup({ facetKey, options, folded }: { facetKey: FacetKey; options
  * drawer, which is already the frame.
  */
 export function FilterSidebar({ facets, framed = true }: { facets: Facets; framed?: boolean }) {
-  const { state } = useSearchNav();
+  const { state, navigate } = useSearchNav();
   return (
     <div className={`flex flex-col divide-y divide-subtle/60 ${framed ? "rounded-lg border border-subtle bg-surface overflow-hidden" : ""}`}>
+      <div className="px-3 py-3">
+        <label className="block text-sm text-cream mb-2" htmlFor="stock-filter">Availability</label>
+        <select id="stock-filter" aria-label="Availability" value={state.stock ?? "in"}
+          onChange={(e) => navigate({ ...state, page: 1, stock: e.target.value as "in" | "out" | "all" })}
+          className={INPUT_CLASS}>
+          <option value="in">In stock</option><option value="out">Out of stock</option><option value="all">All listings</option>
+        </select>
+      </div>
       {GROUP_ORDER.map((key) => <FacetGroup key={key} facetKey={key} options={facets[key]} folded={!framed} />)}
       {state.view !== "card" && <PriceGroup key={`${state.price.min}:${state.price.max}`} folded={!framed} />}
     </div>

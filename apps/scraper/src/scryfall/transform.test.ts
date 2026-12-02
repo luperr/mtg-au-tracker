@@ -35,9 +35,9 @@ describe("shouldImport", () => {
     expect(shouldImport(baseCard({ digital: true }))).toBe(false);
   });
 
-  it("returns false for non-English cards", () => {
-    expect(shouldImport(baseCard({ lang: "ja" }))).toBe(false);
-    expect(shouldImport(baseCard({ lang: "de" }))).toBe(false);
+  it("imports localized paper printings", () => {
+    expect(shouldImport(baseCard({ lang: "ja" }))).toBe(true);
+    expect(shouldImport(baseCard({ lang: "de" }))).toBe(true);
   });
 
   it("returns true for English", () => {

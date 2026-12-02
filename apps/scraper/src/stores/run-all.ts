@@ -19,7 +19,7 @@
  */
 
 import { fileURLToPath } from "url";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db, schema } from "../lib/db.js";
 import { BATCH_SIZE, STORE_CONCURRENCY } from "../lib/config.js";
 import { todayISO, matchRate, mapWithConcurrency } from "../lib/utils.js";
@@ -104,7 +104,10 @@ export async function runStore(
    * scraper in Node's heap, and with STORE_CONCURRENCY stores in flight that is
    * enough to OOM the container. Postgres holds the uncommitted rows instead.
    */
+  const exactPrinting = scraper instanceof ShopifyScraper && scraper.requiresExactPrinting;
   await db.transaction(async (tx) => {
+    // Retain disappeared listings as unavailable, with their last observed price/date.
+    await tx.execute(sql`CREATE TEMP TABLE previous_store_listings ON COMMIT DROP AS SELECT * FROM store_prices WHERE store_id = ${storeId}`);
     // Clear stale data from previous runs. Rolled back with everything else if
     // the scrape fails.
     await tx.delete(schema.storePrices).where(eq(schema.storePrices.storeId, storeId));
@@ -135,7 +138,7 @@ export async function runStore(
 
     for await (const card of scraper.scrapeAll()) {
       total++;
-      const result = matcher.match(card);
+      const result = exactPrinting ? matcher.match(card, true) : matcher.match(card);
 
       byMatchType[result.matchType] = (byMatchType[result.matchType] ?? 0) + 1;
 
@@ -161,10 +164,23 @@ export async function runStore(
       }
     }
 
+    // A new strict store returning no verifiable printing must not replace its inventory.
+    if (exactPrinting && matched === 0) throw new Error(`No verified printings for ${storeId}; inventory retained`);
+
     // Final flush
     await flushPrices();
     await flushHistory();
     await flushUnmatched();
+    await tx.execute(sql`
+      INSERT INTO store_prices (printing_id, store_id, price_aud, shipping_aud, price_type, condition, in_stock, url, scraped_at)
+      SELECT DISTINCT ON (old.printing_id, old.price_type, old.condition)
+        old.printing_id, old.store_id, old.price_aud, old.shipping_aud, old.price_type, old.condition, false, old.url, old.scraped_at
+      FROM previous_store_listings old
+      WHERE NOT EXISTS (SELECT 1 FROM store_prices fresh WHERE fresh.store_id = old.store_id
+        AND fresh.printing_id = old.printing_id AND fresh.price_type = old.price_type
+        AND fresh.condition IS NOT DISTINCT FROM old.condition)
+      ORDER BY old.printing_id, old.price_type, old.condition, old.scraped_at DESC
+    `);
   });
 
   const rate = matchRate(matched, total);
@@ -263,19 +279,25 @@ export async function runAllStores(): Promise<void> {
     "Starting store scrapes",
   );
 
-  // Refreshes are chained so the two lanes can never run refreshCardPrices() at once.
+  // Publish each committed store without waiting for every other store in its lane.
+  // Chain refreshes across both lanes so table rebuilds cannot run concurrently.
   let refreshChain = Promise.resolve();
-  const refreshAfter = (lane: string) => (refreshChain = refreshChain.then(() => refreshPrices(lane)));
+  const scrapeAndPublish = async (storeId: string): Promise<StoreHealth> => {
+    const health = await scrapeStore(storeId, matcher);
+    if (health.issue !== "error") {
+      refreshChain = refreshChain.then(() => refreshPrices(`store:${storeId}`));
+      await refreshChain;
+    }
+    return health;
+  };
 
   const [poolHealth, longHealth] = await Promise.all([
-    mapWithConcurrency(poolStores, STORE_CONCURRENCY, (store) => scrapeStore(store.id, matcher))
-      .then(async (health) => { logLaneDone("pool", health); await refreshAfter("pool"); return health; }),
+    mapWithConcurrency(poolStores, STORE_CONCURRENCY, (store) => scrapeAndPublish(store.id))
+      .then((health) => { logLaneDone("pool", health); return health; }),
     // One at a time: each CrystalCommerce store already runs CC_CONCURRENCY requests wide.
-    mapWithConcurrency(longStores, 1, (store) => scrapeStore(store.id, matcher))
-      .then(async (health) => {
-        if (health.length === 0) return health;
-        logLaneDone("long", health);
-        await refreshAfter("long");
+    mapWithConcurrency(longStores, 1, (store) => scrapeAndPublish(store.id))
+      .then((health) => {
+        if (health.length > 0) logLaneDone("long", health);
         return health;
       }),
   ]);
@@ -319,22 +341,22 @@ function logLaneDone(lane: string, health: StoreHealth[]): void {
 
 /**
  * store_prices has just been rewritten, so the card-row price aggregates the search
- * page reads are now stale by exactly one scrape. Runs after each lane, so pool
- * prices reach search without waiting hours for the CrystalCommerce lane.
+ * page reads are now stale by exactly one scrape. Runs after each committed store, so
+ * prices reach search without waiting for the rest of either lane.
  * Deliberately not inside computeMarketStats() and not behind MARKET_STATS_ENABLED —
  * it reads store_prices, never price_history, which is what that flag holds back.
  *
  * Failure here must not fail the scrape: the prices themselves are committed and
  * correct, and a stale aggregate is a far smaller problem than a run marked failed.
  */
-async function refreshPrices(lane: string): Promise<void> {
+async function refreshPrices(reason: string): Promise<void> {
   try {
     await refreshCardPrices();
   } catch (err) {
-    log.error({ err, lane }, "Card price aggregate refresh failed — search prices are stale until the next run");
+    log.error({ err, reason }, "Card price aggregate refresh failed — search prices are stale until the next run");
   }
   // What the site reads listings from. Never throws; on failure the previous copy keeps serving.
-  await rebuildCardListings(`lane:${lane}`);
+  await rebuildCardListings(reason);
 }
 
 // Only run when invoked directly (pnpm scrape:stores), not when imported by index.ts

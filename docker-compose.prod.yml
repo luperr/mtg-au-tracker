@@ -55,7 +55,7 @@ services:
       - backend
 
   scraper:
-    image: ${IMAGE_REGISTRY:-ghcr.io/luperr}/scrymarket-scraper:${IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cev-api}/scrymarket-scraper:${IMAGE_TAG:-latest}
     # Without this, `up -d` silently builds when the tag can't be pulled — an hour of
     # BuildKit on the LXC instead of a loud failure. An explicit `build` still overrides.
     pull_policy: always
@@ -119,7 +119,7 @@ services:
       - backend
 
   web:
-    image: ${IMAGE_REGISTRY:-ghcr.io/luperr}/scrymarket-web:${IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/cev-api}/scrymarket-web:${IMAGE_TAG:-latest}
     # Without this, `up -d` silently builds when the tag can't be pulled — an hour of
     # BuildKit on the LXC instead of a loud failure. An explicit `build` still overrides.
     pull_policy: always

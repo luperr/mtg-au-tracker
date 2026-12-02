@@ -52,6 +52,7 @@ export interface MatchResult {
 
 interface IndexEntry {
   printingId: string;
+  language: string;
   setCode: string;
   collectorNumber: string;
   isFoil: boolean;
@@ -89,6 +90,7 @@ export class CardMatcher {
     const rows = await db
       .select({
         id: schema.printings.id,
+        language: schema.printings.language,
         setCode: schema.printings.setCode,
         setName: schema.printings.setName,
         collectorNumber: schema.printings.collectorNumber,
@@ -112,6 +114,7 @@ export class CardMatcher {
         row.borderColor,
         row.frameEffects,
         row.cardName,
+        row.language ?? "en",
       );
     }
 
@@ -135,6 +138,7 @@ export class CardMatcher {
     borderColor?: string | null;
     frameEffects?: string[];
     cardName: string;
+    language?: string;
   }[]): void {
     for (const row of entries) {
       this.addEntry(
@@ -147,6 +151,7 @@ export class CardMatcher {
         row.borderColor ?? null,
         row.frameEffects ?? [],
         row.cardName,
+        row.language ?? "en",
       );
     }
   }
@@ -161,13 +166,14 @@ export class CardMatcher {
     borderColor: string | null,
     frameEffects: string[],
     cardName: string,
+    language = "en",
   ): void {
     const resolvedFinish = finish ?? (isFoil ? "foil" : "nonfoil");
     const nameKey = normalizeName(cardName);
     const frontKey = cardName.includes(" // ") ? normalizeName(cardName.split(" // ")[0]) : null;
 
     // Primary: set + collector + finish → exact printing (finish string avoids etched/foil collision)
-    this.setCollectorIndex.set(`${setCode}:${collectorNumber}:${resolvedFinish}`, { printingId: id, nameKey, frontKey });
+    this.setCollectorIndex.set(`${setCode}:${collectorNumber}:${resolvedFinish}:${language}`, { printingId: id, nameKey, frontKey });
 
     // Set name → code (e.g. "FINAL FANTASY" → "fin")
     // Last writer wins — fine since each setCode maps to one canonical setName.
@@ -175,6 +181,7 @@ export class CardMatcher {
 
     const entry: IndexEntry = {
       printingId: id,
+      language,
       setCode,
       collectorNumber,
       isFoil,
@@ -204,10 +211,24 @@ export class CardMatcher {
    * Match a scraped card to a printing in the index.
    * Returns the best match found, or { printingId: null, matchType: "unmatched" }.
    */
-  match(card: ScrapedCard): MatchResult {
+  match(card: ScrapedCard, exactPrinting = false): MatchResult {
     if (isArtCard(card)) return { printingId: null, matchType: "unmatched", confidence: 0 };
 
+    const setAliases: Record<string, string> = {
+      "Commander: Teenage Mutant Ninja Turtles": "tmc",
+      "Universes Beyond: Warhammer 40,000": "40k",
+      "Universes Beyond: Assassin's Creed": "acr",
+      "Commander: FINAL FANTASY": "fic",
+      "Commander: Marvel Super Heroes": "msc",
+      "Commander: Modern Horizons 3": "m3c",
+      "Commander: Reality Fracture": "frc",
+      "Strixhaven: Mystical Archives": "sta",
+      "The List Reprints": "plst",
+      "Marvel Universe Eternal-Legal": "mar",
+      "Secrets of Strixhaven": "soa",
+    };
     const resolvedSetCode = card.setCode
+      ?? (card.setName ? setAliases[card.setName] : null)
       ?? (card.setName ? (this.setNameIndex.get(normalizeSetName(card.setName)) ?? null) : null);
 
     const normalizedName = normalizeName(stripVariant(card.rawName));
@@ -221,8 +242,10 @@ export class CardMatcher {
     let disputedHit: string | null = null;
     if (resolvedSetCode && card.collectorNumber) {
       const cardFinish = card.finish ?? (card.isFoil ? "foil" : "nonfoil");
-      const setKey = `${resolvedSetCode}:${card.collectorNumber}:${cardFinish}`;
-      const hit = this.setCollectorIndex.get(setKey);
+      const setKey = `${resolvedSetCode}:${card.collectorNumber}:${cardFinish}:${card.language ?? "en"}`;
+      const hit = this.setCollectorIndex.get(setKey) ?? (exactPrinting
+        ? this.setCollectorIndex.get(`${resolvedSetCode}:${card.collectorNumber.replace(/^0+(?=\d)/, "")}:${cardFinish}:${card.language ?? "en"}`)
+        : undefined);
       if (hit) {
         // Distance ≤ 2 tolerates store typos/punctuation, same as the fuzzy fallback.
         // Whole-word containment covers listings that prefix a flavour name to the
@@ -236,13 +259,29 @@ export class CardMatcher {
         const nameAgrees = levenshteinDistance(scraped, indexed) <= 2
           || ` ${scraped} `.includes(` ${indexed} `)
           || (front !== null && ` ${scraped} `.includes(` ${front} `));
-        if (nameAgrees) {
+        const exactName = normalizedName === hit.nameKey || normalizedName === hit.frontKey;
+        const exactId = !card.scryfallId || hit.printingId.split("_")[0] === card.scryfallId;
+        if (exactPrinting ? exactName && exactId : nameAgrees) {
           return { printingId: hit.printingId, matchType: "set_collector", confidence: 1.0 };
         }
         disputedHit = hit.printingId;
       }
     }
 
+    if (exactPrinting) {
+      if (resolvedSetCode && !card.collectorNumber) {
+        const finish = card.finish ?? (card.isFoil ? "foil" : "nonfoil");
+        const candidates = (this.nameIndex.get(normalizedName) ?? []).filter((entry) =>
+          entry.setCode === resolvedSetCode && entry.finish === finish && entry.language === (card.language ?? "en") &&
+          (!card.treatment || byTreatment(card.treatment)(entry)) &&
+          (!card.scryfallId || entry.printingId.split("_")[0] === card.scryfallId));
+        if (candidates.length === 1) {
+          return { printingId: candidates[0].printingId, matchType: "exact", confidence: 1 };
+        }
+      }
+      return { printingId: null, matchType: "unmatched", confidence: 0 };
+    }
+    if (card.language && card.language !== "en") return { printingId: null, matchType: "unmatched", confidence: 0 };
     const result = this.matchByName(card, normalizedName, resolvedSetCode);
     if (disputedHit) {
       if (result.printingId) {
@@ -260,15 +299,15 @@ export class CardMatcher {
   /** Name-driven levels: exact name, DFC front face, then fuzzy. */
   private matchByName(card: ScrapedCard, normalizedName: string, resolvedSetCode: string | null): MatchResult {
     // ── Name lookup ───────────────────────────────────────────────────────────
-    const byName = this.nameIndex.get(normalizedName);
+    const byName = this.nameIndex.get(normalizedName)?.filter((entry) => entry.language === "en");
 
-    if (byName) {
+    if (byName?.length) {
       return this.eliminationMatch(byName, card, resolvedSetCode, "exact", "name_foil");
     }
 
     // ── Front-face fallback (DFC) ─────────────────────────────────────────────
-    const byFrontFace = this.frontFaceIndex.get(normalizedName);
-    if (byFrontFace) {
+    const byFrontFace = this.frontFaceIndex.get(normalizedName)?.filter((entry) => entry.language === "en");
+    if (byFrontFace?.length) {
       return this.eliminationMatch(byFrontFace, card, resolvedSetCode, "front_face", "front_face");
     }
 
@@ -280,10 +319,10 @@ export class CardMatcher {
       const dist = levenshteinDistance(normalizedName, key);
       if (dist < bestDist) {
         bestDist = dist;
-        bestCandidates = entries;
+        bestCandidates = entries.filter((entry) => entry.language === "en");
       }
     }
-    if (bestCandidates) {
+    if (bestCandidates?.length) {
       const byFoil = card.finish
         ? bestCandidates.filter((c) => c.finish === card.finish)
         : bestCandidates.filter((c) => c.isFoil === card.isFoil);

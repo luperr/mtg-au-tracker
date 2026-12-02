@@ -125,7 +125,7 @@ const faqs: FaqItem[] = [
         they&apos;re ordered: the cheapest listing is always the cheapest listing, and the code
         that decides that is{" "}
         <a
-          href="https://github.com/luperr/mtg-au-tracker"
+          href="https://github.com/cev-api/mtg-au-tracker"
           target="_blank"
           rel="noopener noreferrer"
           className="text-accent hover:underline"

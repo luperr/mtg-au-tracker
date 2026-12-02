@@ -40,6 +40,7 @@ const FACET_COLUMNS: Record<FacetKey, { value: string; label: string; omit?: str
   set: { value: "set_code", label: "set_name" },
   condition: { value: "condition_key", label: "condition_key" },
   finish: { value: "finish", label: "finish" },
+  language: { value: "language_group", label: "language_group" },
   treatment: { value: "treatment", label: "treatment", omit: DEFAULT_TREATMENT },
 };
 
@@ -75,7 +76,7 @@ function priceRange({ price: { min, max } }: SearchState) {
 function facetPredicate(state: SearchState, except?: FacetKey) {
   return FACET_KEYS.filter((k) => k !== except && state.filters[k].length > 0).reduce(
     (acc, k) => sql`${acc} AND ${sql(FACET_COLUMNS[k].value)} = ANY(${state.filters[k]})`,
-    sql`TRUE`,
+    state.stock === "all" ? sql`TRUE` : sql`in_stock = ${state.stock !== "out"}`,
   );
 }
 
@@ -182,8 +183,9 @@ export async function searchListings(state: SearchState): Promise<SearchV2Result
         sp.id::text AS listing_id,
         c.id AS card_id, c.slug, c.name,
         p.id AS printing_id, p.set_code, p.set_name, p.collector_number, p.rarity,
+        p.language, CASE WHEN p.language = 'en' THEN 'en' ELSE 'nonenglish' END AS language_group,
         p.is_foil, p.finish, p.treatment, p.border_color, p.frame_effects, p.image_uri, p.released_at,
-        sp.price_aud::numeric AS price, sp.shipping_aud, sp.condition, sp.url,
+        sp.in_stock, sp.scraped_at, sp.price_aud::numeric AS price, sp.shipping_aud, sp.condition, sp.url,
         sp.store_id, s.name AS store_name,
         -- Unnormalised and missing conditions share one bucket, so the facet has a
         -- value to filter on instead of NULL (which = ANY can never match).
@@ -191,9 +193,7 @@ export async function searchListings(state: SearchState): Promise<SearchV2Result
         CASE sp.condition WHEN 'NM' THEN 0 WHEN 'LP' THEN 1 WHEN 'MP' THEN 2 WHEN 'HP' THEN 3 WHEN 'DMG' THEN 4 ELSE 5 END AS condition_rank
       FROM cand c
       JOIN printings p ON p.card_id = c.id
-      -- In stock only: an out-of-stock listing is a price nobody can pay. A stock
-      -- filter can come back once stores expose quantities rather than a flag.
-      JOIN card_listings sp ON sp.card_id = p.card_id AND sp.printing_id = p.id AND sp.price_type = 'sell' AND sp.in_stock
+      JOIN card_listings sp ON sp.card_id = p.card_id AND sp.printing_id = p.id AND sp.price_type = 'sell'
       JOIN stores s ON s.id = sp.store_id
       WHERE c.rnk <= ${SEARCH_V2_CARD_CAP}
     ),
@@ -203,7 +203,7 @@ export async function searchListings(state: SearchState): Promise<SearchV2Result
     winners AS (
       SELECT DISTINCT ON (group_key) *
       FROM filtered
-      ORDER BY group_key, price, store_id, condition_rank, listing_id
+      ORDER BY group_key, in_stock DESC, price, store_id, condition_rank, listing_id
     ),
     pg AS (
       SELECT *, row_number() OVER (ORDER BY ${orderBy(state)}) AS ord
@@ -240,7 +240,7 @@ export async function searchListings(state: SearchState): Promise<SearchV2Result
           'key', group_key, 'card_id', card_id, 'slug', slug, 'name', name,
           'printing_id', printing_id, 'set_code', set_code, 'set_name', set_name,
           'collector_number', collector_number, 'rarity', rarity, 'is_foil', is_foil,
-          'finish', finish, 'treatment', treatment, 'border_color', border_color,
+          'in_stock', in_stock, 'scraped_at', scraped_at, 'language', language, 'finish', finish, 'treatment', treatment, 'border_color', border_color,
           'frame_effects', frame_effects, 'image_uri', image_uri, 'price', price,
           'shipping_aud', shipping_aud, 'condition', condition,
           'url', url, 'store_id', store_id, 'store_name', store_name,

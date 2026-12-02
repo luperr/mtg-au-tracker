@@ -59,8 +59,8 @@ function CardRow({ item, planned }: { item: WantListItem; planned?: PlannedFlags
             </div>
           </div>
           <div className="shrink-0 text-right">
-            <div className="text-sm font-semibold text-price whitespace-nowrap">{fmtAUD(item.priceAud * qty)}</div>
-            {qty > 1 && <div className="text-[11px] text-cream-dim whitespace-nowrap">{fmtAUD(item.priceAud)} each</div>}
+            <div className="text-sm font-semibold text-price whitespace-nowrap">{item.storeId ? fmtAUD(item.priceAud * qty) : "Unpriced"}</div>
+            {qty > 1 && item.storeId && <div className="text-[11px] text-cream-dim whitespace-nowrap">{fmtAUD(item.priceAud)} each</div>}
           </div>
         </div>
 
@@ -141,7 +141,7 @@ export function StoreSection({
         <h3 className="font-semibold text-cream">{store.storeName}</h3>
         <span className="shrink-0 text-sm text-cream-dim">
           {plural(copies, "card")}
-          {" · "}<span className="font-semibold text-price">{store.estimated ? "~" : ""}{fmtCents(store.subtotalCents + store.postageCents)}</span>
+          {" · "}<span className="font-semibold text-price">{store.estimated ? "~" : ""}{store.storeId ? fmtCents(store.subtotalCents + store.postageCents) : "Unpriced"}</span>
           <span className="ml-2 text-xs opacity-60" aria-hidden>{collapsed ? "▶" : "▼"}</span>
         </span>
       </button>
@@ -154,7 +154,7 @@ export function StoreSection({
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-subtle bg-cream-muted/50 px-3 py-2 rounded-b-lg text-xs">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-cream-dim">
-              {store.kind === "per-item" ? (
+              {!store.storeId ? <span>Find an available offer with Optimise</span> : store.kind === "per-item" ? (
                 <span>Postage {fmtCents(store.postageCents)} (each listing ships separately)</span>
               ) : store.postageWaived ? (
                 <span className="text-green-400">Free postage at this order size</span>

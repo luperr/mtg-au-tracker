@@ -2,12 +2,13 @@
 
 import { BuyLink } from "@/app/BuyLink";
 import { SetSymbol } from "@/app/SetSymbol";
-import { useWantList, toWantListItem, wantListItemId } from "@/app/WantListContext";
+import { useWantList, toWantListItem } from "@/app/WantListContext";
 import { MTG_CARD_ASPECT_RATIO } from "@/lib/config";
 import { facetValueLabel, DEFAULT_TREATMENT, type SearchView } from "@/lib/search-v2/params";
 import type { SearchTile, UnlistedCard } from "@/lib/search-v2/types";
 import { cardHref, fmtAUD } from "@/lib/utils";
 import { track } from "@/lib/analytics";
+import { findWantedItem } from "@/lib/want-list-item";
 import { CardImage } from "@/app/CardImage";
 
 /**
@@ -17,8 +18,8 @@ import { CardImage } from "@/app/CardImage";
  * printing); printing and listing tiles name a printing, so they lock to it.
  */
 function AddToWantListButton({ tile, view }: { tile: SearchTile; view: SearchView }) {
-  const { addItem, hasItem } = useWantList();
-  const added = hasItem(wantListItemId(tile.printing_id, tile.store_id, tile.url));
+  const { addItem, items } = useWantList();
+  const added = Boolean(findWantedItem(items, tile.card_id, view === "card" ? null : tile.printing_id));
 
   function handleClick() {
     if (added) return;
@@ -49,6 +50,7 @@ function AddToWantListButton({ tile, view }: { tile: SearchTile; view: SearchVie
   return (
     <button
       onClick={handleClick}
+      aria-pressed={added}
       aria-label={added ? "In want list" : "Add to want list"}
       className={`w-9 h-9 sm:w-7 sm:h-7 rounded flex items-center justify-center text-sm transition-colors shrink-0 ${
         added ? "bg-price/20 text-price" : "bg-muted text-cream-dim/40 hover:bg-price/20 hover:text-price"
@@ -67,9 +69,11 @@ const TILE_SIZES = "(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 20vw";
 
 /** `priority`: an above-the-fold tile, loaded at once rather than lazily. */
 export function ListingTile({ tile, view, query, priority = false }: { tile: SearchTile; view: SearchView; query: string; priority?: boolean }) {
-  const href = cardHref(tile.slug, tile.card_id, query, view === "card" ? undefined : tile.printing_id);
+  const href = (tile.in_stock === false ? ((url: string) => url + (url.includes("?") ? "&" : "?") + "stock=out") : ((url: string) => url))(cardHref(tile.slug, tile.card_id, query, view === "card" ? undefined : tile.printing_id));
   const onCardClick = () => track("card-click", { card: tile.name, source: "search-v2" });
   const badges = [
+    tile.in_stock === false && "Out of stock",
+    tile.language && tile.language !== "en" && tile.language.toUpperCase(),
     tile.finish !== "nonfoil" && facetValueLabel("finish", tile.finish),
     tile.treatment !== DEFAULT_TREATMENT && facetValueLabel("treatment", tile.treatment),
     view === "listings" && tile.condition,
@@ -108,7 +112,7 @@ export function ListingTile({ tile, view, query, priority = false }: { tile: Sea
         {badges.length > 0 && (
           <div className="flex flex-wrap gap-1">
             {badges.map((b) => (
-              <span key={b} className="text-[10px] px-1.5 py-px rounded bg-muted text-cream-dim">{b}</span>
+              <span key={b} className={`text-[10px] px-1.5 py-px rounded ${b === "Out of stock" ? "bg-red-950 text-red-200" : "bg-muted text-cream-dim"}`}>{b}</span>
             ))}
           </div>
         )}

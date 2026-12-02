@@ -72,7 +72,7 @@ export function listStores(items: WantListItem[], flatCents: (storeId: string) =
   for (const item of items) {
     let store = stores.get(item.storeId);
     if (!store) {
-      const flat = flatCents(item.storeId);
+      const flat = item.storeId ? flatCents(item.storeId) : null;
       store = {
         storeId: item.storeId, storeName: item.storeName, kind: flat === null ? "per-item" : "flat", items: [],
         subtotalCents: 0, postageCents: flat ?? 0, postageWaived: false, freeShippingGapCents: null, estimated: true,

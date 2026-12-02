@@ -16,6 +16,9 @@ export type SearchTile = {
   set_name: string;
   collector_number: string;
   rarity: string;
+  language?: string;
+  in_stock?: boolean;
+  scraped_at?: string;
   is_foil: boolean;
   finish: "nonfoil" | "foil" | "etched";
   treatment: string;

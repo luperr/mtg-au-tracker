@@ -79,7 +79,7 @@ export default async function CardPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ printing?: string | string[] }>;
+  searchParams: Promise<{ stock?: string; printing?: string | string[] }>;
 }) {
   const { slug } = await params;
   const query = await searchParams;
@@ -152,6 +152,7 @@ export default async function CardPage({
       </Suspense>
       <CardDetailView
         key={printingId ?? "all"}
+        initialStock={query.stock === "out" ? "out" : query.stock === "all" ? "all" : "in"}
         initialPrintingId={printingId}
         card={card!}
         cardSlug={slug}

@@ -21,7 +21,7 @@ Image references in `docker-compose.prod.yml` are registry-agnostic:
 
 | Var | Default | Purpose |
 |---|---|---|
-| `IMAGE_REGISTRY` | `ghcr.io/luperr` | Registry + namespace. Single lever for a future ECR swap. |
+| `IMAGE_REGISTRY` | `ghcr.io/cev-api` | Registry + namespace. Single lever for a future ECR swap. |
 | `IMAGE_TAG` | `latest` | Which image to run. Set to `main-<sha>` to pin or roll back. |
 
 Both are optional (inline defaults in the compose file); `deploy.sh` sets `IMAGE_TAG`
@@ -31,7 +31,7 @@ for you from its first argument.
 readable by the server. Simplest is to set both packages to **public** visibility in the
 repo's GitHub Packages settings (they're just compiled artifacts). If you keep them
 private, run once on the server:
-`echo <PAT-with-read:packages> | docker login ghcr.io -u luperr --password-stdin`.
+`echo <PAT-with-read:packages> | docker login ghcr.io -u cev-api --password-stdin`.
 
 ---
 

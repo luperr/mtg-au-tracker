@@ -15,3 +15,6 @@ docker
 README.md
 CLAUDE.md
 LICENSE.md
+
+# Private local tooling and deployment configuration
+.local-tools/

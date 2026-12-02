@@ -123,6 +123,7 @@ export const printings = pgTable(
     cardId: text("card_id")
       .notNull()
       .references(() => cards.id),                        // FK → cards.id
+    language: text("language").notNull().default("en"),
     setCode: text("set_code").notNull(),
     setName: text("set_name").notNull(),
     releasedAt: date("released_at").notNull().default("1993-01-01"),

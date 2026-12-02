@@ -9,3 +9,9 @@ memory/
 *.tsbuildinfo
 coverage/
 .DS_Store
+
+# Private local tooling and deployment configuration
+.local-tools/
+
+# Local editor settings
+.vscode/

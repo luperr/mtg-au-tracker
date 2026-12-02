@@ -9,6 +9,9 @@ import { TrendBadge } from "@/app/TrendBadge";
 import { fmtAUD } from "@/lib/utils";
 import { MTG_CARD_ASPECT_RATIO } from "@/lib/config";
 import { CardImage } from "@/app/CardImage";
+import { useWantList, toWantListItem } from "@/app/WantListContext";
+import { findWantedItem } from "@/lib/want-list-item";
+import { track } from "@/lib/analytics";
 import { selectPrintings } from "@/lib/printing-selection";
 
 function median(values: number[]): number {
@@ -25,6 +28,7 @@ export function CardDetailView({
   chart,
   audPerUsd,
   initialPrintingId,
+  initialStock,
 }: {
   card: CardRow;
   cardSlug: string;
@@ -34,6 +38,7 @@ export function CardDetailView({
   chart: ReactNode;
   audPerUsd: number;
   initialPrintingId: string | null;
+  initialStock: "in" | "out" | "all";
 }) {
   const defaultPrinting = printings.find((p) => p.imageUri && !p.isFoil) ?? printings.find((p) => p.imageUri) ?? null;
   const initialPrinting = printings.find((p) => p.id === initialPrintingId) ?? defaultPrinting;
@@ -51,6 +56,26 @@ export function CardDetailView({
     const url = new URL(window.location.href);
     url.searchParams.delete("printing");
     window.history.replaceState(null, "", url);
+  }
+
+  const { items, addItem, removeItem } = useWantList();
+  const wanted = findWantedItem(items, card.id, selectedPrintingId);
+  function toggleWanted() {
+    if (wanted) { removeItem(wanted.id); return; }
+    const candidates = selectPrintings(printings, selectedPrintingId);
+    const offers = candidates.flatMap((printing) => printing.prices.filter((price) => price.inStock)
+      .map((price) => ({ printing, price }))).sort((a, b) => Number(a.price.priceAud) - Number(b.price.priceAud));
+    const printing = offers[0]?.printing ?? candidates[0];
+    if (!printing) return;
+    const price = offers[0]?.price;
+    addItem(toWantListItem({ printingId: printing.id, setName: printing.setName, setCode: printing.setCode,
+      rarity: printing.rarity, isFoil: printing.isFoil, finish: printing.finish,
+      borderColor: printing.borderColor, frameEffects: printing.frameEffects, imageUri: printing.imageUri,
+      storeId: price?.storeId ?? "", storeName: price?.storeName ?? "No current listing",
+      priceAud: price ? Number(price.priceAud) : 0, shippingAud: price?.shippingAud ? Number(price.shippingAud) : null,
+      condition: price?.condition ?? null, url: price?.url ?? null },
+      { cardId: card.id, cardSlug, cardName: card.name }, { printingMode: selectedPrintingId ? "exact" : "any" }));
+    track("want-list-add", { card: card.name, source: "card-detail" });
   }
 
   const shownImage = (flipped ? displayPrinting?.imageUriBack : displayPrinting?.imageUri) ?? null;
@@ -102,6 +127,14 @@ export function CardDetailView({
               No image
             </div>
           )}
+          <button type="button" onClick={toggleWanted} disabled={!printings.length} aria-pressed={Boolean(wanted)}
+            aria-label={wanted ? "Remove from want list" : "Add to want list"}
+            title={wanted ? "Remove from want list" : "Add to want list"}
+            className="absolute bottom-3 right-3 w-11 h-11 rounded-full bg-black/80 text-white shadow-lg flex items-center justify-center hover:text-price focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill={wanted ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" />
+            </svg>
+          </button>
           {displayPrinting?.imageUriBack && (
             <button
               onClick={() => setFlipped((f) => !f)}
@@ -167,6 +200,7 @@ export function CardDetailView({
           <p className="text-cream-dim/50">No printings found for this card.</p>
         ) : (
           <PricesTable
+            initialStock={initialStock}
             printings={printings}
             defaultPrinting={defaultPrinting}
             onHoverPrinting={handleHoverPrinting}

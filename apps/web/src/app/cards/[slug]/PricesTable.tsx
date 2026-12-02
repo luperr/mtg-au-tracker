@@ -96,6 +96,7 @@ function WantListButton({
 // ── Main component ────────────────────────────────────────────────────────────
 
 export function PricesTable({
+  initialStock,
   printings,
   defaultPrinting,
   onHoverPrinting,
@@ -105,6 +106,7 @@ export function PricesTable({
   cardSlug,
   cardName,
 }: {
+  initialStock: "in" | "out" | "all";
   printings: PrintingWithPrices[];
   defaultPrinting: PrintingWithPrices | null;
   onHoverPrinting: (printing: PrintingWithPrices | null) => void;
@@ -114,8 +116,9 @@ export function PricesTable({
   cardSlug: string;
   cardName: string;
 }) {
-  const [inStockOnly, setInStockOnly] = useState(true);
+  const [stock, setStock] = useState<string>(initialStock);
   const [selectedVariants, setSelectedVariants] = useState<Set<VariantTag>>(new Set());
+  const [language, setLanguage] = useState("all");
   const [selectedStores, setSelectedStores] = useState<Set<string>>(new Set());
   const [selectedSets, setSelectedSets] = useState<Set<string>>(new Set());
   const [sortBy, setSortBy] = useState<SortBy>("price_asc");
@@ -185,13 +188,14 @@ export function PricesTable({
   const rows = useMemo<Row[]>(() => {
     const flat: Row[] = [];
     for (const printing of selectPrintings(printings, selectedPrintingId)) {
+      if (language !== "all" && ((printing.language ?? "en") === "en" ? "en" : "nonenglish") !== language) continue;
       if (selectedVariants.size > 0) {
         const tags = getVariantTags(printing);
         if (![...selectedVariants].some((v) => tags.has(v))) continue;
       }
       if (selectedSets.size > 0 && !selectedSets.has(printing.setName)) continue;
       for (const price of printing.prices) {
-        if (inStockOnly && !price.inStock) continue;
+        if (stock === "in" && !price.inStock || stock === "out" && price.inStock) continue;
         if (selectedStores.size > 0 && !selectedStores.has(price.storeName)) continue;
         flat.push({
           printing,
@@ -217,7 +221,7 @@ export function PricesTable({
         case "oldest":       return String(a.printing.releasedAt ?? "").localeCompare(String(b.printing.releasedAt ?? ""));
       }
     });
-  }, [printings, selectedPrintingId, inStockOnly, selectedVariants, selectedStores, selectedSets, sortBy]);
+  }, [printings, language, selectedPrintingId, stock, selectedVariants, selectedStores, selectedSets, sortBy]);
 
   // When filters change, update the displayed image to the first visible printing
   // (or the selected/default printing when no rows match). Depends on filter state so
@@ -226,14 +230,15 @@ export function PricesTable({
     const first = rows[0];
     onHoverPrinting(first?.printing ?? printings.find((p) => p.id === selectedPrintingId) ?? defaultPrinting);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedPrintingId, inStockOnly, sortBy, selectedVariants, selectedStores, selectedSets]);
+  }, [language, selectedPrintingId, stock, sortBy, selectedVariants, selectedStores, selectedSets]);
 
   const filtersNonDefault =
-    selectedPrintingId !== null || !inStockOnly || selectedVariants.size > 0 || selectedStores.size > 0 || selectedSets.size > 0;
+    language !== "all" || selectedPrintingId !== null || stock !== "in" || selectedVariants.size > 0 || selectedStores.size > 0 || selectedSets.size > 0;
 
   const clearFilters = () => {
     onClearPrinting();
-    setInStockOnly(true);
+    setLanguage("all");
+    setStock("in");
     setSelectedVariants(new Set());
     setSelectedStores(new Set());
     setSelectedSets(new Set());
@@ -256,10 +261,10 @@ export function PricesTable({
     <div>
       {/* ── Filter bar — always visible, horizontally scrollable ── */}
       <div className="flex items-center gap-2 mb-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {/* In Stock toggle */}
-        <button onClick={() => { setInStockOnly(!inStockOnly); setPage(0); }} className={pillClass(inStockOnly)}>
-          In stock
-        </button>
+        <select aria-label="Availability" value={stock} onChange={(e) => { setStock(e.target.value); setPage(0); }}
+          className={pillClass(stock !== "in")}>
+          <option value="in">In stock</option><option value="out">Out of stock</option><option value="all">All listings</option>
+        </select>
 
         {/* Variant filter */}
         {selectedPrinting && (
@@ -290,6 +295,12 @@ export function PricesTable({
           </Dropdown>
         )}
 
+        <Dropdown label={language === "all" ? "Language" : language === "en" ? "English" : "Non-English"} active={language !== "all"} align="left" rounded>
+          {(["all", "en", "nonenglish"] as const).map((value) => (
+            <OptionItem key={value} type="check" label={value === "all" ? "All languages" : value === "en" ? "English" : "Non-English"}
+              checked={language === value} onClick={() => { onClearPrinting(); setLanguage(value); setPage(0); }} />
+          ))}
+        </Dropdown>
         {/* Store filter */}
         {allStores.length > 1 && (
           <Dropdown

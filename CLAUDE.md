@@ -556,7 +556,7 @@ See `.env.example` for all variables. Key ones:
 | `EBAY_AFFILIATE_CAMPAIGN_ID` | EPN campaign id for outbound eBay links. Unset = no affiliate params | unset (off) |
 | `EBAY_AFFILIATE_ROTATION_ID` | EPN rotation id for the eBay AU site | `705-53470-19255-0` |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Token for `cloudflared` tunnel service | — |
-| `IMAGE_REGISTRY` | Registry+namespace for prod images (ECR-swap lever) | `ghcr.io/luperr` |
+| `IMAGE_REGISTRY` | Registry+namespace for prod images (ECR-swap lever) | `ghcr.io/cev-api` |
 | `IMAGE_TAG` | Which prod image to run; `main-<sha>` to pin/rollback | `latest` |
 
 ---
@@ -578,7 +578,7 @@ are baked into the image, not read from the checkout) → `docker compose pull` 
 migrations must be backward-compatible with the running release.
 
 `docker-compose.prod.yml` references images via
-`${IMAGE_REGISTRY:-ghcr.io/luperr}/scrymarket-{web,scraper}:${IMAGE_TAG:-latest}`, with
+`${IMAGE_REGISTRY:-ghcr.io/cev-api}/scrymarket-{web,scraper}:${IMAGE_TAG:-latest}`, with
 `pull_policy: always` so a failed pull fails the deploy instead of silently building on the
 server; the `build:` blocks remain only as an emergency fallback. This is deliberately AWS-ready: the
 image is the deploy artifact, migrations are a discrete command, and `IMAGE_REGISTRY` makes

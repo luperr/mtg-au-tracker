@@ -92,6 +92,20 @@ beforeEach(() => {
 // ─── Level 0 — set + collector + foil ─────────────────────────────────────────
 
 describe("Level 0 — set_collector", () => {
+  it("requires exact identifiers for strict stores and refuses mismatched finish or Scryfall ID", () => {
+    const card = {
+      rawName: "Lightning Bolt", setCode: "m10", setName: null, collectorNumber: "0149",
+      isFoil: false, price: "1.00", priceType: "sell" as const, condition: "NM",
+      inStock: true, sourceUrl: "https://example.com",
+    };
+    expect(matcher.match(card, true).printingId).toBe("lb-m10-nf");
+    expect(matcher.match({ ...card, collectorNumber: null }, true).printingId).toBe("lb-m10-nf");
+    expect(matcher.match({ ...card, rawName: "Tarmogoyf", setCode: "fst", collectorNumber: null }, true).printingId).toBeNull();
+    expect(matcher.match({ ...card, rawName: "Tarmogoyf", setCode: "fst", collectorNumber: null, treatment: "borderless" }, true).printingId).toBe("tgoyf-fst-brd");
+    expect(matcher.match({ ...card, finish: "etched" }, true).printingId).toBeNull();
+    expect(matcher.match({ ...card, scryfallId: "incorrect-id" }, true).printingId).toBeNull();
+  });
+
   it("matches nonfoil via set+collector+foil", () => {
     const result = matcher.match({
       rawName: "Lightning Bolt",

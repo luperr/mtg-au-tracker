@@ -54,6 +54,7 @@ export type CardRow = {
 };
 
 export type PrintingRow = {
+  language?: string;
   id: string;
   set_code: string;
   set_name: string;
@@ -101,6 +102,7 @@ export type PrintingWithPrices = {
   setName: string;
   collectorNumber: string;
   rarity: string;
+  language?: string;
   isFoil: boolean;
   finish: "nonfoil" | "foil" | "etched";
   borderColor: string | null;
@@ -335,6 +337,7 @@ export async function getPrintingsWithPrices(
       p.set_name,
       p.collector_number,
       p.rarity,
+      p.language,
       p.is_foil,
       p.finish,
       p.border_color,
@@ -368,6 +371,7 @@ export async function getPrintingsWithPrices(
         setName: row.set_name,
         collectorNumber: row.collector_number,
         rarity: row.rarity,
+        language: row.language ?? "en",
         isFoil: row.is_foil,
         finish: (row.finish as "nonfoil" | "foil" | "etched") ?? (row.is_foil ? "foil" : "nonfoil"),
         borderColor: row.border_color ?? null,

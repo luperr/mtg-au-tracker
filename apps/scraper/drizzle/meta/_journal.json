@@ -148,6 +148,13 @@
       "when": 1795263601885,
       "tag": "0020_nasty_gideon",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796215190334,
+      "tag": "0021_white_mister_sinister",
+      "breakpoints": true
     }
   ]
 }
