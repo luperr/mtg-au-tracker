@@ -67,7 +67,7 @@ const TILE_SIZES = "(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 20vw";
 
 /** `priority`: an above-the-fold tile, loaded at once rather than lazily. */
 export function ListingTile({ tile, view, query, priority = false }: { tile: SearchTile; view: SearchView; query: string; priority?: boolean }) {
-  const href = cardHref(tile.slug, tile.card_id, query);
+  const href = cardHref(tile.slug, tile.card_id, query, view === "card" ? undefined : tile.printing_id);
   const onCardClick = () => track("card-click", { card: tile.name, source: "search-v2" });
   const badges = [
     tile.finish !== "nonfoil" && facetValueLabel("finish", tile.finish),
@@ -81,6 +81,7 @@ export function ListingTile({ tile, view, query, priority = false }: { tile: Sea
         {tile.image_uri ? (
           <CardImage
             uri={tile.image_uri}
+            finish={tile.finish}
             alt={tile.name}
             sizes={TILE_SIZES}
             priority={priority}

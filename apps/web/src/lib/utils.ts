@@ -21,10 +21,13 @@ export function cardHref(
   cardSlug: string | null | undefined,
   cardId: string,
   fromQuery?: string,
+  printingId?: string,
 ): string {
   const base = `/cards/${cardSlug ?? cardId}`;
-  if (fromQuery) return `${base}?q=${encodeURIComponent(fromQuery)}`;
-  return base;
+  const params = new URLSearchParams();
+  if (fromQuery) params.set("q", fromQuery);
+  if (printingId) params.set("printing", printingId);
+  return params.size ? `${base}?${params}` : base;
 }
 
 /** Postage as listings show it: "free", an AUD amount, or "—" when the store doesn't say. */

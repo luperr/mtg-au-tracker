@@ -11,6 +11,7 @@ import { CardBreadcrumb } from "@/app/CardBreadcrumb";
 import { Breadcrumb } from "@/app/Breadcrumb";
 import { defaultPrintingImage } from "@/lib/card-image";
 import { SITE_URL } from "@/lib/config";
+import { selectPrintings } from "@/lib/printing-selection";
 
 function sortPrintings(printings: PrintingWithPrices[]): PrintingWithPrices[] {
   return [...printings].sort((a, b) => {
@@ -75,10 +76,14 @@ export async function generateMetadata({
 
 export default async function CardPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ printing?: string | string[] }>;
 }) {
   const { slug } = await params;
+  const query = await searchParams;
+  const printingId = (Array.isArray(query.printing) ? query.printing[0] : query.printing) || null;
 
   const card = await getCard(slug);
   if (!card) notFound();
@@ -95,12 +100,14 @@ export default async function CardPage({
   ]);
 
   const printings = sortPrintings(rawPrintings);
+  const selectedPrintings = selectPrintings(printings, printingId);
+  if (printingId && selectedPrintings.length === 0) notFound();
 
   // Compute price stats for JSON-LD structured data
-  const allInStockPrices = printings
+  const allInStockPrices = selectedPrintings
     .flatMap((p) => p.prices.filter((pr) => pr.inStock).map((pr) => parseFloat(pr.priceAud)));
   const inStockStores = new Set(
-    printings.flatMap((p) => p.prices.filter((pr) => pr.inStock).map((pr) => pr.storeId))
+    selectedPrintings.flatMap((p) => p.prices.filter((pr) => pr.inStock).map((pr) => pr.storeId))
   );
   const cheapestPrice = allInStockPrices.length > 0 ? Math.min(...allInStockPrices) : null;
   const highestPrice = allInStockPrices.length > 0 ? Math.max(...allInStockPrices) : null;
@@ -108,7 +115,7 @@ export default async function CardPage({
   // Scryfall's own URL, not our proxy: robots.txt disallows /api/, and Googlebot fetching
   // the 488px original direct is as fast as it gets. The page's no-hotlinking rule is about
   // what viewers download, which this isn't.
-  const image = defaultPrintingImage(printings);
+  const image = defaultPrintingImage(selectedPrintings);
   const url = cardUrl(card!);
 
   // Only when something is in stock: a Product with no offers, review or rating is invalid,
@@ -144,6 +151,8 @@ export default async function CardPage({
         <CardBreadcrumb cardName={card!.name} />
       </Suspense>
       <CardDetailView
+        key={printingId ?? "all"}
+        initialPrintingId={printingId}
         card={card!}
         cardSlug={slug}
         printings={printings}

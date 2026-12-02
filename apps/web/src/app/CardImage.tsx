@@ -11,7 +11,7 @@ import { CARD_IMAGE_HEIGHT, CARD_IMAGE_WIDTH, cardImageProps } from "@/lib/card-
  * `priority` only for what's on screen at load; it preloads at high priority.
  */
 export function CardImage({
-  uri, alt, sizes, width, className = "", style, priority = false, rendition = "normal",
+  uri, alt, sizes, width, className = "", style, priority = false, rendition = "normal", finish,
 }: {
   uri: string | null;
   alt: string;
@@ -19,11 +19,12 @@ export function CardImage({
   style?: React.CSSProperties;
   priority?: boolean;
   rendition?: "normal" | "small";
+  finish?: string;
 } & ({ sizes: string; width?: never } | { width: number; sizes?: never })) {
   const box = { aspectRatio: MTG_CARD_ASPECT_RATIO, ...style };
   if (!uri) return <div className={`bg-muted ${className}`} style={box} />;
   const w = width ?? CARD_IMAGE_WIDTH;
-  return (
+  const image = (
     <Image
       {...cardImageProps(uri, rendition)}
       alt={alt}
@@ -34,5 +35,13 @@ export function CardImage({
       className={className}
       style={box}
     />
+  );
+  if (finish !== "foil" && finish !== "etched") return image;
+  return (
+    <span className="foil-card relative block isolate" data-finish={finish}>
+      {image}
+      <span className="foil-card-sheen" aria-hidden="true" />
+      <span className="foil-card-label">{finish === "etched" ? "Etched foil" : "Foil"}</span>
+    </span>
   );
 }

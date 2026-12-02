@@ -53,6 +53,34 @@
   }
 }
 
+/* A translucent foil sheen keeps the original card art and text readable. */
+.foil-card-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 4.5%;
+  pointer-events: none;
+  background:
+    linear-gradient(125deg, transparent 12%, #70edff55 24%, #b98bff88 35%, #ff8fca66 46%, #ffe39088 57%, #7cf5c366 68%, transparent 84%),
+    linear-gradient(125deg, transparent 38%, #ffffff99 49%, transparent 60%);
+  mix-blend-mode: screen;
+  opacity: 0.55;
+}
+.foil-card-label {
+  position: absolute;
+  right: 5%;
+  bottom: 4%;
+  pointer-events: none;
+  border: 1px solid #c8eaffaa;
+  border-radius: 999px;
+  padding: 2px 8px;
+  background: #14202fe6;
+  color: #ecf7ff;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  box-shadow: 0 1px 6px #0008;
+}
+
 /* ── Logo gradient text ──────────────────────────────────────────────── */
 .logo-gradient {
   background: linear-gradient(180deg, #257180 0%, #FD8B51 100%);
