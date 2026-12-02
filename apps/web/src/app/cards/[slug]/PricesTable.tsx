@@ -10,6 +10,7 @@ import { SetSymbol } from "@/app/SetSymbol";
 import { BuyLink } from "@/app/BuyLink";
 import { AffiliateDisclosure } from "@/app/AffiliateDisclosure";
 import { getVariantTags, variantBadge, VARIANT_LABELS, VARIANT_ORDER, type VariantTag } from "@/lib/variant-utils";
+import { selectPrintings } from "@/lib/printing-selection";
 
 type SortBy = "price_asc" | "price_desc" | "total_asc" | "total_desc" | "newest" | "oldest";
 
@@ -96,15 +97,19 @@ function WantListButton({
 
 export function PricesTable({
   printings,
-  defaultImage,
-  onHoverImage,
+  defaultPrinting,
+  onHoverPrinting,
+  selectedPrintingId,
+  onClearPrinting,
   cardId,
   cardSlug,
   cardName,
 }: {
   printings: PrintingWithPrices[];
-  defaultImage: string | null;
-  onHoverImage: (uri: string | null, uriBack?: string | null) => void;
+  defaultPrinting: PrintingWithPrices | null;
+  onHoverPrinting: (printing: PrintingWithPrices | null) => void;
+  selectedPrintingId: string | null;
+  onClearPrinting: () => void;
   cardId: string;
   cardSlug: string;
   cardName: string;
@@ -119,10 +124,10 @@ export function PricesTable({
 
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  function handleMouseEnter(uri: string | null, uriBack: string | null | undefined) {
+  function handleMouseEnter(printing: PrintingWithPrices) {
     if (hoverTimer.current) clearTimeout(hoverTimer.current);
     hoverTimer.current = setTimeout(() => {
-      onHoverImage(uri, uriBack ?? null);
+      onHoverPrinting(printing);
     }, 500);
   }
 
@@ -159,6 +164,7 @@ export function PricesTable({
   }, [printings]);
 
   function toggleVariant(tag: VariantTag) {
+    onClearPrinting();
     setPage(0);
     setSelectedVariants((prev) => {
       const next = new Set(prev);
@@ -178,7 +184,7 @@ export function PricesTable({
 
   const rows = useMemo<Row[]>(() => {
     const flat: Row[] = [];
-    for (const printing of printings) {
+    for (const printing of selectPrintings(printings, selectedPrintingId)) {
       if (selectedVariants.size > 0) {
         const tags = getVariantTags(printing);
         if (![...selectedVariants].some((v) => tags.has(v))) continue;
@@ -211,24 +217,22 @@ export function PricesTable({
         case "oldest":       return String(a.printing.releasedAt ?? "").localeCompare(String(b.printing.releasedAt ?? ""));
       }
     });
-  }, [printings, inStockOnly, selectedVariants, selectedStores, selectedSets, sortBy]);
+  }, [printings, selectedPrintingId, inStockOnly, selectedVariants, selectedStores, selectedSets, sortBy]);
 
   // When filters change, update the displayed image to the first visible printing
-  // (or defaultImage when no rows match). Depends on the filter state directly so
+  // (or the selected/default printing when no rows match). Depends on filter state so
   // it fires even when rows stays empty across two different filter combinations.
   useEffect(() => {
     const first = rows[0];
-    onHoverImage(
-      first?.printing.imageUri ?? defaultImage,
-      first?.printing.imageUriBack ?? null,
-    );
+    onHoverPrinting(first?.printing ?? printings.find((p) => p.id === selectedPrintingId) ?? defaultPrinting);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inStockOnly, sortBy, selectedVariants, selectedStores, selectedSets]);
+  }, [selectedPrintingId, inStockOnly, sortBy, selectedVariants, selectedStores, selectedSets]);
 
   const filtersNonDefault =
-    !inStockOnly || selectedVariants.size > 0 || selectedStores.size > 0 || selectedSets.size > 0;
+    selectedPrintingId !== null || !inStockOnly || selectedVariants.size > 0 || selectedStores.size > 0 || selectedSets.size > 0;
 
   const clearFilters = () => {
+    onClearPrinting();
     setInStockOnly(true);
     setSelectedVariants(new Set());
     setSelectedStores(new Set());
@@ -238,6 +242,7 @@ export function PricesTable({
 
   const totalPages = Math.ceil(rows.length / PAGE_SIZE);
   const pageRows = rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const selectedPrinting = printings.find((p) => p.id === selectedPrintingId);
 
   // Build variant chip label
   const variantChipLabel =
@@ -257,6 +262,18 @@ export function PricesTable({
         </button>
 
         {/* Variant filter */}
+        {selectedPrinting && (
+          <button
+            onClick={() => { onClearPrinting(); setPage(0); }}
+            className={`${pillClass(true)} shrink-0`}
+            aria-label="Show all printings"
+            title="Show all printings"
+            data-selected-printing={selectedPrinting.id}
+          >
+            {selectedPrinting.setName} #{selectedPrinting.collectorNumber}
+            {` · ${variantBadge(selectedPrinting) ?? (selectedPrinting.finish === "nonfoil" ? "Standard" : selectedPrinting.finish === "etched" ? "Etched foil" : "Foil")}`} ×
+          </button>
+        )}
         {availableVariants.length > 1 && (
           <Dropdown label={variantChipLabel} active={selectedVariants.size > 0} align="left" rounded>
             <div className="py-1 max-h-48 overflow-y-auto">
@@ -299,7 +316,7 @@ export function PricesTable({
           >
             <div className="py-1 max-h-48 overflow-y-auto">
               {allSets.map((set) => (
-                <OptionItem key={set} type="check" label={set} checked={selectedSets.has(set)} onClick={() => toggleInSet(setSelectedSets, set)} />
+                <OptionItem key={set} type="check" label={set} checked={selectedSets.has(set)} onClick={() => { onClearPrinting(); toggleInSet(setSelectedSets, set); }} />
               ))}
             </div>
           </Dropdown>
@@ -346,7 +363,7 @@ export function PricesTable({
                   <div
                     key={`m-${row.printing.id}-${row.storeName}-${i}`}
                     className="px-3 py-2.5 flex flex-col gap-1 hover:bg-muted transition-colors"
-                    onMouseEnter={() => handleMouseEnter(row.printing.imageUri, row.printing.imageUriBack)}
+                    onMouseEnter={() => handleMouseEnter(row.printing)}
                     onMouseLeave={handleMouseLeave}
                   >
                     {/* Line 1: Store + Price */}
@@ -429,7 +446,7 @@ export function PricesTable({
                       <tr
                         key={`d-${row.printing.id}-${row.storeName}-${i}`}
                         className="border-b border-subtle/60 last:border-0 hover:bg-muted transition-colors cursor-default"
-                        onMouseEnter={() => handleMouseEnter(row.printing.imageUri, row.printing.imageUriBack)}
+                        onMouseEnter={() => handleMouseEnter(row.printing)}
                         onMouseLeave={handleMouseLeave}
                       >
                         <td className="px-4 py-2.5">

@@ -9,7 +9,7 @@ import { TrendBadge } from "@/app/TrendBadge";
 import { fmtAUD } from "@/lib/utils";
 import { MTG_CARD_ASPECT_RATIO } from "@/lib/config";
 import { CardImage } from "@/app/CardImage";
-import { defaultPrintingImage } from "@/lib/card-image";
+import { selectPrintings } from "@/lib/printing-selection";
 
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
@@ -24,6 +24,7 @@ export function CardDetailView({
   trend,
   chart,
   audPerUsd,
+  initialPrintingId,
 }: {
   card: CardRow;
   cardSlug: string;
@@ -32,34 +33,37 @@ export function CardDetailView({
   /** Streamed in separately — see PriceChartSection. */
   chart: ReactNode;
   audPerUsd: number;
+  initialPrintingId: string | null;
 }) {
-  const defaultImage = defaultPrintingImage(printings);
-
-  const defaultImageBack =
-    printings.find((p) => p.imageUriBack && !p.isFoil)?.imageUriBack ??
-    printings.find((p) => p.imageUriBack)?.imageUriBack ??
-    null;
-
-  const [displayImage, setDisplayImage] = useState<string | null>(defaultImage);
-  const [displayImageBack, setDisplayImageBack] = useState<string | null>(defaultImageBack);
+  const defaultPrinting = printings.find((p) => p.imageUri && !p.isFoil) ?? printings.find((p) => p.imageUri) ?? null;
+  const initialPrinting = printings.find((p) => p.id === initialPrintingId) ?? defaultPrinting;
+  const [selectedPrintingId, setSelectedPrintingId] = useState(initialPrintingId);
+  const [displayPrinting, setDisplayPrinting] = useState(initialPrinting);
   const [flipped, setFlipped] = useState(false);
 
-  function handleHoverImage(uri: string | null, uriBack?: string | null) {
-    setDisplayImage(uri);
-    setDisplayImageBack(uriBack ?? null);
+  function handleHoverPrinting(printing: PrintingWithPrices | null) {
+    setDisplayPrinting(printing ?? defaultPrinting);
     setFlipped(false);
   }
 
-  const shownImage = flipped ? displayImageBack : displayImage;
+  function clearPrintingSelection() {
+    setSelectedPrintingId(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("printing");
+    window.history.replaceState(null, "", url);
+  }
+
+  const shownImage = (flipped ? displayPrinting?.imageUriBack : displayPrinting?.imageUri) ?? null;
 
   const snapshot = useMemo(() => {
-    const inStockPrices = printings
+    const selected = selectPrintings(printings, selectedPrintingId);
+    const inStockPrices = selected
       .flatMap((p) => p.prices)
       .filter((p) => p.inStock)
       .map((p) => parseFloat(p.priceAud))
       .filter((n) => !isNaN(n));
     if (inStockPrices.length === 0) return null;
-    const usdPrices = printings
+    const usdPrices = selected
       .filter((p) => !p.isFoil && p.usdPrice)
       .map((p) => parseFloat(p.usdPrice!))
       .filter((n) => !isNaN(n));
@@ -69,7 +73,7 @@ export function CardDetailView({
       scrymarket: median(inStockPrices),
       usd: usdPrices.length > 0 ? Math.min(...usdPrices) : null,
     };
-  }, [printings]);
+  }, [printings, selectedPrintingId]);
 
 
   return (
@@ -82,11 +86,12 @@ export function CardDetailView({
             <CardImage
               key={shownImage}
               uri={shownImage}
+              finish={displayPrinting?.finish}
               alt={card.name}
               // 200px on phones, the 220px column from lg up. Only the initial image is the LCP;
               // hovering rows remounts this (key) and mustn't preload each printing at high priority.
               width={220}
-              priority={shownImage === defaultImage}
+              priority={shownImage === initialPrinting?.imageUri}
               className="w-full rounded-xl object-cover shadow-2xl shadow-black/60 transition-opacity duration-150"
             />
           ) : (
@@ -97,7 +102,7 @@ export function CardDetailView({
               No image
             </div>
           )}
-          {displayImageBack && (
+          {displayPrinting?.imageUriBack && (
             <button
               onClick={() => setFlipped((f) => !f)}
               title="Flip card"
@@ -163,8 +168,10 @@ export function CardDetailView({
         ) : (
           <PricesTable
             printings={printings}
-            defaultImage={defaultImage}
-            onHoverImage={handleHoverImage}
+            defaultPrinting={defaultPrinting}
+            onHoverPrinting={handleHoverPrinting}
+            selectedPrintingId={selectedPrintingId}
+            onClearPrinting={clearPrintingSelection}
             cardId={card.id}
             cardSlug={cardSlug}
             cardName={card.name}
