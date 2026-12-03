@@ -37,7 +37,26 @@ export type CardPriceHistory = {
  * which is why the series are per-set rather than per-printing. `sets` is ~987 rows,
  * so the name join is free.
  */
-export async function getCardPriceHistory(cardId: string): Promise<CardPriceHistory> {
+export async function getCardPriceHistory(cardId: string, printingId: string | null = null): Promise<CardPriceHistory> {
+  if (printingId !== null) {
+    // An exact ID includes the finish suffix. Keep it intact so foil/etched prices
+    // never merge with the non-foil version. This uses the printing_id indexes,
+    // unlike aggregating the raw history for every printing of a card.
+    const rows = await sql<{ date: string; price: string }[]>`
+      SELECT ph.recorded_at::text AS date, MIN(ph.price_aud::numeric)::text AS price
+      FROM price_history ph
+      WHERE ph.printing_id = ${printingId}
+        AND ph.price_type = 'sell'
+        AND EXISTS (SELECT 1 FROM printings p WHERE p.id = ph.printing_id AND p.card_id = ${cardId})
+      GROUP BY ph.recorded_at
+      ORDER BY ph.recorded_at
+    `;
+    return {
+      aggregate: rows.map((row) => ({ date: row.date, price: Number(row.price) })),
+      bySet: [],
+    };
+  }
+
   const rows = await sql<{
     set_code: string;
     set_name: string;

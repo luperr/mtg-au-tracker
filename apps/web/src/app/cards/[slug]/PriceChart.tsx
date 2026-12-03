@@ -64,7 +64,7 @@ const tooltipStyle = {
 };
 const tickStyle = { fill: "var(--color-cream-dim, #a89d8a)", fontSize: 9, opacity: 0.6 };
 
-export function PriceChart({ history }: { history: CardPriceHistory }) {
+export function PriceChart({ history, printingLabel }: { history: CardPriceHistory; printingLabel?: string }) {
   const [view, setView] = useState<"aggregate" | "printing">("aggregate");
 
   const hasHistory = history.aggregate.length >= 2;
@@ -93,7 +93,7 @@ export function PriceChart({ history }: { history: CardPriceHistory }) {
   if (!hasHistory) {
     return (
       <div className="mt-8 rounded-lg border border-subtle bg-surface px-3 py-4 text-center text-[11px] text-cream-dim/40">
-        Price history building…
+        {printingLabel ? `Price history building for ${printingLabel}…` : "Price history building…"}
       </div>
     );
   }
@@ -101,7 +101,10 @@ export function PriceChart({ history }: { history: CardPriceHistory }) {
   return (
     <div className="mt-8">
       <div className="flex items-center justify-between mb-3">
-        <span className="text-xs font-medium text-cream-dim/60 uppercase tracking-wider">Price History</span>
+        <div>
+          <span className="text-xs font-medium text-cream-dim/60 uppercase tracking-wider">Price History</span>
+          <p className="mt-1 text-xs text-cream-dim">{printingLabel ? `${printingLabel} · daily lowest price (AUD).` : "Daily lowest price across all non-foil printings (AUD)."}</p>
+        </div>
         {hasSetHistory && <div className="flex gap-1">
           {(["aggregate", "printing"] as const).map((v) => (
             <button
@@ -130,14 +133,14 @@ export function PriceChart({ history }: { history: CardPriceHistory }) {
                 </linearGradient>
               </defs>
               <XAxis dataKey="date" tickFormatter={formatDate} tick={tickStyle} tickLine={false} axisLine={false} interval="preserveStartEnd" />
-              <YAxis domain={yDomain} tickFormatter={(v) => `$${v.toFixed(0)}`} tick={tickStyle} tickLine={false} axisLine={false} width={32} />
+              <YAxis domain={yDomain} tickFormatter={(v: number) => fmtAUD(v)} tick={tickStyle} tickLine={false} axisLine={false} width={52} />
               <Tooltip contentStyle={tooltipStyle} formatter={((value: number) => [fmtAUD(value || 0), "Price"]) as never} labelFormatter={formatDate as never} />
               <Area type="monotone" dataKey="price" stroke="#7eb8d4" strokeWidth={1.5} fill="url(#priceGrad)" dot={false} />
             </AreaChart>
           ) : (
             <LineChart data={mergedSetData} margin={{ top: 10, right: 8, bottom: 0, left: -10 }}>
               <XAxis dataKey="date" tickFormatter={formatDate} tick={tickStyle} tickLine={false} axisLine={false} interval="preserveStartEnd" />
-              <YAxis domain={yDomain} tickFormatter={(v) => `$${v.toFixed(0)}`} tick={tickStyle} tickLine={false} axisLine={false} width={32} />
+              <YAxis domain={yDomain} tickFormatter={(v: number) => fmtAUD(v)} tick={tickStyle} tickLine={false} axisLine={false} width={52} />
               <Tooltip
                 contentStyle={tooltipStyle}
                 formatter={((value: number, _name: string, props: { dataKey: string }) => {
