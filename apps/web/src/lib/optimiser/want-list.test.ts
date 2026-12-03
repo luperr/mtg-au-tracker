@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { applyPlan, itemQty, listStores, listTotals, parseSavedPrefs, requestPrefs, toLines, withPlan } from "./want-list";
 import { MAX_STORES_CAP } from "../config";
+import { parseOptimiseRequest } from "./request";
 import { offer } from "./test-fixtures";
 import type { WantListItem } from "../want-list-item";
 import type { OptimiseResponse, PlanUnit } from "./types";
@@ -44,6 +45,31 @@ describe("toLines", () => {
     expect(a).toMatchObject({ qty: 4, printing: "exact" });
     expect(b.qty).toBe(99);
     expect(itemQty({ qty: 2.5 })).toBe(1);
+  });
+});
+
+describe("saved want-list request compatibility", () => {
+  it("normalises missing legacy condition and URL fields before request validation", () => {
+    const legacy = item("legacy");
+    Reflect.deleteProperty(legacy, "condition");
+    Reflect.deleteProperty(legacy, "url");
+    const lines = toLines([legacy]);
+    expect(lines[0].current).toMatchObject({ condition: null, url: null, seenCents: 110 });
+    expect(parseOptimiseRequest(JSON.parse(JSON.stringify({ lines })))).not.toHaveProperty("error");
+  });
+
+  it("can optimise a basket containing an unpriced card without losing its exact printing or quantity", () => {
+    const lines = toLines([item("priced"), item("unpriced", {
+      storeId: "", priceAud: 0, printingMode: "exact", qty: 2,
+    })]);
+    expect(lines[1]).toMatchObject({ current: null, printing: "exact", printingId: "p1", qty: 2 });
+    expect(parseOptimiseRequest({ lines })).not.toHaveProperty("error");
+  });
+
+  it.each([NaN, Infinity, -1, Number.MAX_SAFE_INTEGER])("does not send an invalid saved comparison price %s", (priceAud) => {
+    const lines = toLines([item("bad-price", { priceAud })]);
+    expect(lines[0].current).toBeNull();
+    expect(parseOptimiseRequest(JSON.parse(JSON.stringify({ lines })))).not.toHaveProperty("error");
   });
 });
 
