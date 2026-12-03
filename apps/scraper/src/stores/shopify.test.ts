@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { isTokenOrEmblem, mapProduct } from "./shopify.js";
 import type { ShopifyStoreConfig } from "./stores.config.js";
+import { CardMatcher } from "../matching/card-matcher.js";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -58,6 +59,42 @@ describe("mapProduct — art cards", () => {
   it("skips an art card whose title the parser would strip to the real card's name", () => {
     const config: ShopifyStoreConfig = { id: "s", baseUrl: "https://s.example", collectionHandle: null, titleFormat: "all-in-title" };
     expect(mapProduct(arcaneProduct("Lightning Bolt (Art Series)", ["Normal"]), config)).toEqual([]);
+  });
+});
+
+describe("Shopify printing identity", () => {
+  it("keeps GUF's location stock on the Japanese printing and separates same-name variants", () => {
+    const setName = "Secrets of Strixhaven Mystical Archive";
+    const config: ShopifyStoreConfig = { id: "guf", baseUrl: "https://guf.example", collectionHandle: null, locationVariants: true };
+    const variants = [
+      { id: 1, title: "Bendigo", sku: "SOA-116-JA-NF-1", price: "32.90", available: false },
+      { id: 2, title: "Geelong", sku: "SOA-116-JA-NF-2", price: "32.90", available: true },
+      { id: 3, title: "Bendigo", sku: "SOA-51-EN-NF-1", price: "5.00", available: true },
+    ].map((variant) => ({ ...variant, inventory_quantity: 0, option1: variant.title, option2: null, option3: null }));
+    const cards = mapProduct({ ...product(`Crop Rotation [${setName}]`), variants }, config);
+    const matcher = new CardMatcher();
+    const entry = { cardName: "Crop Rotation", setCode: "soa", setName, isFoil: false };
+    matcher.buildForTesting([
+      { ...entry, id: "english", collectorNumber: "51", language: "en" },
+      { ...entry, id: "japanese", collectorNumber: "116", language: "ja" },
+    ]);
+    expect(cards.map((card) => [matcher.match(card).printingId, card.price, card.inStock])).toEqual([
+      ["japanese", "32.90", true],
+      ["english", "5.00", true],
+    ]);
+    expect(matcher.match({ ...cards[0], collectorNumber: "51" }).printingId).toBeNull();
+  });
+
+  it("extracts a Japanese artwork title with or without a Shopify SKU", () => {
+    const config: ShopifyStoreConfig = { id: "s", baseUrl: "https://s.example", collectionHandle: null };
+    for (const sku of ["MTG-SOA-116-OPGHCYS0EQ", ""]) {
+      const listing = arcaneProduct("Crop Rotation (JP Alternate Art) - Secrets of Strixhaven Mystical Archive", ["Normal"]);
+      listing.variants[0].sku = sku;
+      expect(mapProduct(listing, config)).toEqual([expect.objectContaining({
+        rawName: "Crop Rotation", language: "ja", finish: "nonfoil",
+        setName: "Secrets of Strixhaven Mystical Archive",
+      })]);
+    }
   });
 });
 

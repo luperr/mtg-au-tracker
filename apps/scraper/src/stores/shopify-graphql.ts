@@ -83,7 +83,7 @@ export const PRODUCTS_QUERY = `
                 title
                 sku
                 availableForSale
-                price { amount }
+                price { amount currencyCode }
                 selectedOptions { name value }
               }
             }
@@ -131,7 +131,7 @@ export const COLLECTION_QUERY = `
                   title
                   sku
                   availableForSale
-                  price { amount }
+                  price { amount currencyCode }
                   selectedOptions { name value }
                 }
               }
@@ -175,7 +175,7 @@ interface GqlVariantNode {
   title: string;
   sku: string | null;
   availableForSale: boolean;
-  price: { amount: string } | null;
+  price: { amount: string; currencyCode?: string } | null;
   selectedOptions: GqlSelectedOption[];
 }
 
@@ -322,6 +322,7 @@ function toShopifyVariant(node: GqlVariantNode): ShopifyVariant {
     // scalar that drops trailing zeros ("4.5"). parseFloat() is applied
     // downstream either way, but normalise so logs and any string comparison
     // see what the REST path produced.
+    currencyCode: node.price?.currencyCode,
     price: node.price ? Number.parseFloat(node.price.amount).toFixed(2) : "0.00",
     sku: node.sku,
     available: node.availableForSale,
@@ -335,6 +336,12 @@ function toShopifyVariant(node: GqlVariantNode): ShopifyVariant {
 }
 
 export function toShopifyProduct(node: GqlProductNode): ShopifyProduct {
+  const variants = new Map<number, ShopifyVariant>();
+  for (const { node: variant } of node.variants.edges) {
+    const value = toShopifyVariant(variant);
+    if (!value.id) throw new Error("Storefront returned an invalid variant ID");
+    if (!variants.has(value.id)) variants.set(value.id, value);
+  }
   const options: ShopifyOption[] = node.options.map((o) => ({ name: o.name, values: o.values }));
 
   return {
@@ -344,7 +351,7 @@ export function toShopifyProduct(node: GqlProductNode): ShopifyProduct {
     product_type: node.productType ?? "",
     tags: node.tags,
     options,
-    variants: node.variants.edges.map((e) => toShopifyVariant(e.node)),
+    variants: [...variants.values()],
   };
 }
 

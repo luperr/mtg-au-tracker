@@ -11,6 +11,7 @@ export interface ShopifyOption {
 export interface ShopifyVariant {
   id: number;
   title: string; // e.g. "Near Mint / Non-Foil" or "Default Title"
+  currencyCode?: string;
   price: string; // AUD as decimal string e.g. "4.50"
   sku: string | null; // e.g. "MOC-381-EN-NF-1" or "MTG-TLA-336-01WREUQWQQ"
   available: boolean;

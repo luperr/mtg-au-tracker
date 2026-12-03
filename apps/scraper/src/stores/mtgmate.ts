@@ -81,7 +81,11 @@ function parseCollectorNumber(linkPath: string): string | null {
   return num && num.length > 0 ? num : null;
 }
 
-function mapEntry(entry: MtgMateCardEntry): ScrapedCard {
+export function mapEntry(entry: MtgMateCardEntry): ScrapedCard {
+  const flags = entry.link_path.split("/").at(-1)?.split(":").slice(1).map((flag) => flag.toLowerCase()) ?? [];
+  const language = flags.find((flag) => /^[a-z]{2,3}$/.test(flag)) ?? "en";
+  const finish = flags.includes("etched") || /etched/i.test(entry.finish) ? "etched"
+    : flags.includes("foil") || entry.finish === "Foil" ? "foil" : "nonfoil";
   return {
     rawName: entry.name,
     setCode: entry.set_code || null,
@@ -90,7 +94,9 @@ function mapEntry(entry: MtgMateCardEntry): ScrapedCard {
     price: (entry.price / 100).toFixed(2),
     priceType: "sell",
     condition: normaliseCondition(entry.condition),
-    isFoil: entry.finish === "Foil",
+    language,
+    finish,
+    isFoil: finish !== "nonfoil",
     inStock: entry.quantity > 0,
     sourceUrl: `${MTGMATE_BASE_URL}${entry.link_path}`,
   };
