@@ -81,13 +81,17 @@ export default function RootLayout({
                   </div>
                 </div>
                 {/* Centre: search (hidden on landing page via client component) */}
-                <div className="flex-1 flex justify-center">
+                <div className="min-w-0 flex-1 flex justify-center">
                   <Suspense fallback={<div className="flex-1" />}>
                     <HeaderSearch />
                   </Suspense>
                 </div>
                 {/* Right: controls */}
-                <div className="flex items-center gap-3 shrink-0">
+                <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                  <a href="/sets" aria-label="Browse Sets" className="rounded-lg border border-subtle bg-muted px-2.5 py-1.5 text-xs font-medium text-cream-dim transition-colors hover:border-accent-border hover:text-cream">
+                    <span className="sm:hidden">Sets</span>
+                    <span className="hidden sm:inline">Browse Sets</span>
+                  </a>
                   <WantListBadge />
                   <ThemeToggle />
                 </div>

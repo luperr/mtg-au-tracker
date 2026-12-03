@@ -52,7 +52,7 @@ export default async function AboutPage() {
         <p className="text-cream-dim leading-relaxed">
           For the tech nerds — the whole thing is open source. The code&apos;s on{" "}
           <a
-            href="https://github.com/luperr/mtg-au-tracker"
+            href="https://github.com/cev-api/mtg-au-tracker"
             target="_blank"
             rel="noopener noreferrer"
             className="text-accent hover:underline"
