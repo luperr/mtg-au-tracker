@@ -40,10 +40,18 @@ describe("cardHref", () => {
     expect(cardHref("abc123", "abc123")).toBe("/cards/abc123");
   });
 
-  it("carries the search query and the printing scope, encoded", () => {
-    const url = new URL(cardHref("jadzia-dax", "card", { q: "jadzia & dax", printing: "p1" }), "https://example.com");
-    expect(url.pathname).toBe("/cards/jadzia-dax");
-    expect(url.searchParams.get("q")).toBe("jadzia & dax");
-    expect(url.searchParams.get("printing")).toBe("p1");
+  it("keeps the search query and the exact printing in a shareable link", () => {
+    const href = cardHref("jadzia-dax-living-legacy", "card", { q: "jadzia dax & legacy", printing: "borderless-foil" });
+    const url = new URL(href, "https://example.com");
+    expect(url.searchParams.get("q")).toBe("jadzia dax & legacy");
+    expect(url.searchParams.get("printing")).toBe("borderless-foil");
+  });
+
+  it("gives each art and finish its own destination even for the same card", () => {
+    const ids = ["standard", "borderless", "foil", "borderless-foil"];
+    const links = ids.map((id) => cardHref("jadzia-dax-living-legacy", "card", { printing: id }));
+    expect(new Set(links).size).toBe(4);
+    links.forEach((href, i) => expect(new URL(href, "https://example.com").searchParams.get("printing")).toBe(ids[i]));
   });
 });
+

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { CARD_IMAGE_PATH, proxiedCardSrc } from "./card-image";
+import { CARD_IMAGE_PATH, proxiedCardSrc, defaultPrinting } from "./card-image";
 
 const normal = "https://cards.scryfall.io/normal/front/e/8/e89794ab-6070-4916-936f-2b42fe41d31b.jpg?1783906382";
 
@@ -28,5 +28,21 @@ describe("CARD_IMAGE_PATH", () => {
     expect(CARD_IMAGE_PATH.test("../../etc/passwd")).toBe(false);
     expect(CARD_IMAGE_PATH.test("normal/front/e/8/x.jpg")).toBe(false);
     expect(CARD_IMAGE_PATH.test("normal/front/e/8/e89794ab-6070-4916-936f-2b42fe41d31b.jpg/../x")).toBe(false);
+  });
+});
+
+
+describe("defaultPrinting", () => {
+  const foil = { id: "foil", imageUri: "foil.jpg", isFoil: true };
+  const plain = { id: "plain", imageUri: "plain.jpg", isFoil: false };
+  it("shares the same non-foil default for artwork and structured data", () => {
+    expect(defaultPrinting([foil, plain])).toBe(plain);
+  });
+  it("uses foil artwork when it is the only available art", () => {
+    expect(defaultPrinting([{ ...plain, imageUri: null }, foil])).toBe(foil);
+  });
+  it("does not substitute a different printing's missing artwork", () => {
+    expect(defaultPrinting([{ ...plain, imageUri: null }])).toBeNull();
+    expect(defaultPrinting([])).toBeNull();
   });
 });
