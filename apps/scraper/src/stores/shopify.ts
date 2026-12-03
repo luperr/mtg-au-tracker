@@ -28,7 +28,7 @@
  */
 
 import { type ScrapedCard, normaliseCondition, extractTreatment } from "@mtg-au/shared";
-import { BaseScraper } from "./base-scraper.js";
+import { BaseScraper, RetryableHttpError } from "./base-scraper.js";
 import type { ShopifyStoreConfig } from "./stores.config.js";
 import type { ShopifyOption, ShopifyProduct, ShopifyVariant, DialectTitleResult } from "./shopify-types.js";
 import {
@@ -49,6 +49,7 @@ import {
   type ProductTypeResponse,
   type StorefrontResponse,
 } from "./shopify-graphql.js";
+import { parseCatalogueTitle, variantLanguage } from "./title-parsers/catalogue.js";
 import { parseSkuData } from "./sku-parser.js";
 import { parseStandardTitle } from "./title-parsers/standard.js";
 import { parseAllInTitleFormat } from "./title-parsers/all-in-title.js";
@@ -91,7 +92,7 @@ interface ParsedVariant {
 const FOIL_KEYWORDS = ["foil", "etched", "galaxy foil", "gilded foil", "surge foil", "rainbow foil", "textured foil"];
 const NON_FOIL_KEYWORDS = ["non-foil", "nonfoil", "non foil", "regular"];
 const CONDITION_AXES = ["condition", "conditions"];
-const FOIL_AXES = ["finish", "foil", "treatment", "printing"];
+const FOIL_AXES = ["finish", "foil", "treatment", "printing", "style"];
 
 function parseVariant(variant: ShopifyVariant, options: ShopifyOption[]): ParsedVariant {
   // Build a name→optionN value map for this variant
@@ -131,6 +132,11 @@ function parseVariant(variant: ShopifyVariant, options: ShopifyOption[]): Parsed
     const parts = variant.title.split(/\s*\/\s*/);
     if (parts.length >= 1) conditionRaw = parts[0];
     if (parts.length >= 2) foilRaw = parts[1].toLowerCase();
+  }
+
+  // With a Language axis, the finish can be the third component of the variant title.
+  if (!foilRaw && options.some((option) => /^language$/i.test(option.name))) {
+    foilRaw = variant.title.split(/\s*\/\s*/).at(-1)?.toLowerCase() ?? "";
   }
 
   // Some stores encode foil in the condition string: "Near Mint Foil"
@@ -185,6 +191,8 @@ const DIALECT_PARSERS: Partial<Record<NonNullable<ShopifyStoreConfig["titleForma
 
 export function mapProduct(product: ShopifyProduct, config: ShopifyStoreConfig): ScrapedCard[] {
   const baseUrl = config.baseUrl;
+
+  if (config.productTypes && !config.productTypes.includes(product.product_type)) return [];
   // The title parsers strip "(Art Series)" off the name, so check before they run.
   if (isTokenOrEmblem(product) || ART_CARD.test(product.title)) return [];
 
@@ -198,7 +206,12 @@ export function mapProduct(product: ShopifyProduct, config: ShopifyStoreConfig):
   let skuFoil: boolean | null = null;
 
   const parseDialect = config.titleFormat ? DIALECT_PARSERS[config.titleFormat] : undefined;
-  if (parseDialect) {
+  const catalogue = parseCatalogueTitle(product, config.titleFormat);
+  if (!catalogue && (config.titleFormat === "retailer-catalogue" || config.titleFormat === "pipe-printing" || config.titleFormat === "variant-code" || config.titleFormat === "bracket-code")) return [];
+  if (catalogue) {
+    ({ cardName, setCode, setName, collectorNumber, titleFoil, titleFinish } = catalogue);
+    dialectTreatment = catalogue.treatment;
+  } else if (parseDialect) {
     // A null result means the listing isn't a single and is skipped.
     const dialect = parseDialect(product);
     if (dialect === null) return [];
@@ -239,68 +252,85 @@ export function mapProduct(product: ShopifyProduct, config: ShopifyStoreConfig):
   // implied NM; inStock = true if any branch has stock.
   if (config.locationVariants) {
     type FinishKey = "nonfoil" | "foil" | "etched";
-    const groups = new Map<FinishKey, { price: string; inStock: boolean }>();
+    const groups = new Map<string, ScrapedCard>();
     for (const variant of product.variants) {
       const priceNum = parseFloat(variant.price);
       if (isNaN(priceNum) || priceNum <= 0) continue;
       const skuData = parseSkuData(variant.sku);
-      const isFoil = skuData.isFoil ?? /\bfoil\b/i.test(variant.title);
+      const isFoil = skuData.isFoil ?? (treatment === "silverscroll" || /\bfoil\b/i.test(variant.title));
       const isEtched = /\betched\b/i.test(variant.title);
       const finishKey: FinishKey = isEtched ? "etched" : isFoil ? "foil" : "nonfoil";
-      const existing = groups.get(finishKey);
+      const language = variantLanguage(product, variant);
+      const variantSet = skuData.setCode ?? setCode;
+      const variantCollector = skuData.collectorNumber ?? collectorNumber;
+      const key = JSON.stringify([variantSet, variantCollector, language, finishKey]);
+      const existing = groups.get(key);
       if (!existing) {
-        groups.set(finishKey, { price: variant.price, inStock: variant.available });
-      } else if (!existing.inStock && variant.available) {
-        existing.inStock = true;
+        groups.set(key, {
+          rawName: cardName,
+          setCode: variantSet,
+          setName,
+          collectorNumber: variantCollector,
+          language,
+          price: variant.price,
+          priceType: "sell",
+          condition: "NM",
+          isFoil: finishKey !== "nonfoil",
+          finish: finishKey,
+          treatment,
+          inStock: variant.available,
+          sourceUrl,
+        });
+      } else {
+        existing.inStock ||= variant.available;
       }
     }
-    for (const [finishKey, { price, inStock }] of groups) {
-      results.push({
-        rawName: cardName,
-        setCode,
-        setName,
-        collectorNumber,
-        price,
-        priceType: "sell",
-        condition: "NM",
-        isFoil: finishKey !== "nonfoil",
-        finish: finishKey,
-        treatment,
-        inStock,
-        sourceUrl,
-      });
-    }
-    return results;
+    return [...groups.values()];
   }
 
   for (const variant of product.variants) {
     const priceNum = parseFloat(variant.price);
     if (isNaN(priceNum) || priceNum <= 0) continue;
 
+    if (config.strictMatching && variant.currencyCode !== undefined && variant.currencyCode !== "AUD") {
+      throw new Error(`${config.id}: expected AUD price, got ${variant.currencyCode}`);
+    }
+
     const { condition, isFoil: variantFoil, finish: variantFinish } = parseVariant(variant, product.options);
     if (condition !== "NM") continue;
 
-    const isFoil = titleFoil ?? (skuFoil ?? tagFoil ?? variantFoil);
+    const variantSku = parseSkuData(variant.sku);
+    const scryfallSku = config.titleFormat === "pipe-printing"
+      ? /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?::(foil|etched))?$/i.exec(variant.sku ?? "")
+      : null;
+    if (config.titleFormat === "pipe-printing" && !scryfallSku) continue;
+    const isFoil = titleFoil ?? (treatment === "silverscroll" || (config.strictMatching
+      ? variantSku.isFoil ?? (variantFoil || tagFoil === true)
+      : skuFoil ?? tagFoil ?? variantFoil));
     // For all-in-title stores, etched finish is declared in the title via
     // "(Foil Etched)" treatment rather than a variant option.
     const titleEtched = config.titleFormat === "all-in-title" &&
       /\bFoil\s+Etched\b|\bEtched\s+Foil\b/i.test(product.title);
+    const skuFinish = scryfallSku ? (scryfallSku[2]?.toLowerCase() as "foil" | "etched" | undefined) ?? "nonfoil" : null;
+    if (skuFinish && titleFinish && skuFinish !== titleFinish) continue;
     const finish: "nonfoil" | "foil" | "etched" =
-      titleFinish ?? (titleEtched ? "etched" : (variantFinish === "etched" ? "etched" : isFoil ? "foil" : "nonfoil"));
+      skuFinish ?? titleFinish ?? (titleEtched ? "etched" : (variantFinish === "etched" ? "etched" : isFoil ? "foil" : "nonfoil"));
 
     results.push({
       rawName: cardName,
-      setCode,
+      language: variantLanguage(product, variant),
+      ...(scryfallSku ? { scryfallId: scryfallSku[1].toLowerCase() } : {}),
+      setCode: config.strictMatching ? variantSku.setCode ?? setCode : setCode ?? variantSku.setCode,
       setName,
-      collectorNumber,
+      collectorNumber: config.strictMatching ? variantSku.collectorNumber ?? collectorNumber : collectorNumber ?? variantSku.collectorNumber,
       price: priceNum.toFixed(2),
       priceType: "sell",
       condition,
-      isFoil,
+      isFoil: finish !== "nonfoil",
       finish,
       treatment,
       inStock: isInStock(variant),
-      sourceUrl,
+      sourceUrl: config.strictMatching ? `${sourceUrl}?variant=${variant.id}` : sourceUrl,
     });
   }
 
@@ -308,6 +338,14 @@ export function mapProduct(product: ShopifyProduct, config: ShopifyStoreConfig):
 }
 
 // ── Scraper class ─────────────────────────────────────────────────────────────
+
+function inspectStorefrontThrottle(result: unknown): void {
+  const { errors } = result as { errors?: { message?: string; extensions?: { code?: string } }[] };
+  if (errors?.length && errors.every((error) =>
+    error.extensions?.code === "THROTTLED" || /^throttled$/i.test(error.message ?? ""))) {
+    throw new RetryableHttpError(429, "Shopify Storefront GraphQL");
+  }
+}
 
 type ScrapeSource = "collection" | "product-type" | "store-wide";
 type HealthHint = { cause: string; hint: string };
@@ -329,8 +367,21 @@ const HEALTH_HINTS: Record<ScrapeSource, typeof COLLECTION_HINTS> = {
 export class ShopifyScraper extends BaseScraper {
   private readonly log;
 
+  get requiresExactPrinting(): boolean {
+    return this.config.strictMatching === true;
+  }
+
   constructor(private config: ShopifyStoreConfig) {
     super();
+    const { collectionHandle, collectionHandles } = config;
+    if ((collectionHandle === undefined) === (collectionHandles === undefined)) {
+      throw new Error(`${config.id}: configure exactly one collection scope`);
+    }
+    const handles = collectionHandles ?? (collectionHandle == null ? [] : [collectionHandle]);
+    if ((collectionHandles && handles.length === 0) || handles.length > 100 ||
+      new Set(handles).size !== handles.length || handles.some((handle) => !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(handle))) {
+      throw new Error(`${config.id}: invalid or duplicate Shopify collection handle`);
+    }
     this.log = logger.child({ component: "shopify", store: config.id });
   }
 
@@ -364,7 +415,7 @@ export class ShopifyScraper extends BaseScraper {
     const response = await this.postJson<ProductTypeResponse>(storefrontUrl(this.config.baseUrl), {
       query: PRODUCT_TYPE_QUERY,
       variables: { handle, pageSize: GRAPHQL_PAGE_SIZE },
-    });
+    }, inspectStorefrontThrottle);
     this.requests++;
     return dominantProductType(response, handle);
   }
@@ -374,7 +425,7 @@ export class ShopifyScraper extends BaseScraper {
     const response = await this.postJson<StorefrontResponse>(storefrontUrl(this.config.baseUrl), {
       query: PRODUCTS_QUERY,
       variables: { query, cursor, pageSize: GRAPHQL_PAGE_SIZE, variantLimit: GRAPHQL_VARIANT_LIMIT },
-    });
+    }, inspectStorefrontThrottle);
     this.requests++;
     return parseProductsPage(response, query);
   }
@@ -406,10 +457,15 @@ export class ShopifyScraper extends BaseScraper {
     this.seen.clear();
 
     const handle = this.config.collectionHandle;
-    if (handle === null) {
+    if (this.config.collectionHandles) {
+      for (const collection of this.config.collectionHandles) yield* this.walkCollection(collection);
+      this.reportRunHealth("collection");
+      return;
+    }
+    if (handle == null) {
       this.log.info({ api: "storefront-products" }, "Starting Shopify scrape of the whole in-stock catalogue");
-      yield* this.walkByCreationDate(null);
-      this.reportRunHealth("store-wide");
+      for (const type of this.config.productTypes ?? [null]) yield* this.walkByCreationDate(type);
+      this.reportRunHealth(this.config.productTypes ? "product-type" : "store-wide");
       return;
     }
 
@@ -431,10 +487,13 @@ export class ShopifyScraper extends BaseScraper {
     // query below doesn't re-yield them as duplicate rows. A large store
     // therefore ends up with the union: that first slice, including its
     // out-of-stock listings, plus every in-stock product found below.
-    const productType = await this.detectProductType(handle);
-    this.log.info({ api: "storefront-products", product_type: productType }, "Scraping by product type");
+    if (this.config.strictMatching && !this.config.productTypes?.every(Boolean)) {
+      throw new Error(`${this.config.id}: cannot safely broaden the collection without verified product types`);
+    }
+    const productTypes = this.config.productTypes ?? [await this.detectProductType(handle)];
+    this.log.info({ api: "storefront-products", product_types: productTypes }, "Scraping by product type");
 
-    yield* this.walkByCreationDate(productType);
+    for (const type of productTypes) yield* this.walkByCreationDate(type);
 
     this.reportRunHealth("product-type");
   }
@@ -458,7 +517,7 @@ export class ShopifyScraper extends BaseScraper {
     let window = 0;
 
     while (true) {
-      window++;
+      if (++window > 100) throw new Error(`${this.config.id}: catalogue exceeded the window limit`);
       this.lastCreatedAt = null;
       try {
         yield* this.walkQuery(buildProductQuery(productType, since));
@@ -467,15 +526,17 @@ export class ShopifyScraper extends BaseScraper {
         if (!(err instanceof PaginationLimitError)) throw err;
 
         const watermark = this.lastCreatedAt;
-        // No watermark, or one that hasn't moved, means the next window would
-        // repeat this one forever. That implies >25,000 in-stock products share
-        // a single creation second, which no query can page through.
-        if (watermark === null || (since !== null && watermark <= since)) {
-          throw new Error(
-            `${this.config.id}: cannot page past the ${PAGINATION_LIMIT}-item limit — ` +
-              `creation-date watermark did not advance past ` +
-              `${since === null ? "the start" : new Date(since).toISOString()}`,
-          );
+        if (watermark === null) throw new Error(`${this.config.id}: missing creation-date watermark`);
+        if (since !== null && watermark <= since) {
+          // Shopify batches can contain more than 25k products in one second.
+          // Overlapping title prefixes plus their complement cover the full query;
+          // emit() de-duplicates overlaps. A capped partition still fails safely.
+          const base = buildProductQuery(productType, since);
+          const prefixes = [..."abcdefghijklmnopqrstuvwxyz0123456789"].map((letter) => `title:${letter}*`);
+          this.log.info({ partitions: prefixes.length + 1 }, "Splitting tied creation dates by title prefix");
+          for (const prefix of prefixes) yield* this.walkQuery(`${base} AND ${prefix}`);
+          yield* this.walkQuery(`${base} AND ${prefixes.map((prefix) => `-${prefix}`).join(" AND ")}`);
+          return;
         }
 
         this.log.info(
@@ -491,9 +552,10 @@ export class ShopifyScraper extends BaseScraper {
   private async *walkCollection(handle: string): AsyncGenerator<ScrapedCard> {
     let cursor: string | null = null;
     let page = 0;
+    const cursors = new Set<string>();
 
     while (true) {
-      page++;
+      if (++page > PAGINATION_LIMIT) throw new Error(`${this.config.id}: pagination safety limit reached`);
       const response = await this.postJson<CollectionResponse>(storefrontUrl(this.config.baseUrl), {
         query: COLLECTION_QUERY,
         variables: {
@@ -502,7 +564,7 @@ export class ShopifyScraper extends BaseScraper {
           pageSize: GRAPHQL_PAGE_SIZE,
           variantLimit: GRAPHQL_VARIANT_LIMIT,
         },
-      });
+      }, inspectStorefrontThrottle);
       this.requests++;
       const result = parseCollectionPage(response, handle);
 
@@ -514,6 +576,8 @@ export class ShopifyScraper extends BaseScraper {
           `${this.config.id}: collection reported more pages but returned no cursor at page ${page}`,
         );
       }
+      if (cursors.has(result.cursor)) throw new Error(`${this.config.id}: repeated Shopify cursor at page ${page}`);
+      cursors.add(result.cursor);
       cursor = result.cursor;
     }
   }
@@ -522,9 +586,10 @@ export class ShopifyScraper extends BaseScraper {
   private async *walkQuery(query: string): AsyncGenerator<ScrapedCard> {
     let cursor: string | null = null;
     let page = 0;
+    const cursors = new Set<string>();
 
     while (true) {
-      page++;
+      if (++page > PAGINATION_LIMIT) throw new Error(`${this.config.id}: pagination safety limit reached`);
       const result: GraphQLProductsPage = await this.fetchProducts(query, cursor);
 
       yield* this.emit(result);
@@ -538,6 +603,8 @@ export class ShopifyScraper extends BaseScraper {
           `${this.config.id}: Storefront API reported more pages but returned no cursor at page ${page} of "${query}"`,
         );
       }
+      if (cursors.has(result.cursor)) throw new Error(`${this.config.id}: repeated Shopify cursor at page ${page}`);
+      cursors.add(result.cursor);
       cursor = result.cursor;
     }
 
@@ -546,12 +613,16 @@ export class ShopifyScraper extends BaseScraper {
 
   /** Map one page to cards, skipping products already emitted this run. */
   private *emit(result: GraphQLProductsPage): Generator<ScrapedCard> {
+    if (result.truncatedVariantProducts && (this.config.strictMatching || this.config.collectionHandles)) {
+      throw new Error(`${this.config.id}: incomplete Shopify variant page`);
+    }
     this.truncatedVariants += result.truncatedVariantProducts;
     // Recorded even for products skipped as duplicates: the watermark tracks how
     // far the sorted walk reached, not how much of it was new.
     if (result.lastCreatedAt !== null) this.lastCreatedAt = result.lastCreatedAt;
 
     for (const product of result.products) {
+      if (!product.id) throw new Error(`${this.config.id}: invalid Shopify product ID`);
       if (this.seen.has(product.id)) continue;
       this.seen.add(product.id);
       this.totalProducts++;

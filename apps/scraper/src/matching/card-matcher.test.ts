@@ -1,3 +1,4 @@
+import type { ScrapedCard } from "@mtg-au/shared";
 import { describe, it, expect, beforeEach } from "vitest";
 import { CardMatcher } from "./card-matcher.js";
 
@@ -92,6 +93,20 @@ beforeEach(() => {
 // ─── Level 0 — set + collector + foil ─────────────────────────────────────────
 
 describe("Level 0 — set_collector", () => {
+  it("requires exact identifiers for strict stores and refuses mismatched finish or Scryfall ID", () => {
+    const card = {
+      rawName: "Lightning Bolt", setCode: "m10", setName: null, collectorNumber: "0149",
+      isFoil: false, price: "1.00", priceType: "sell" as const, condition: "NM",
+      inStock: true, sourceUrl: "https://example.com",
+    };
+    expect(matcher.match(card, true).printingId).toBe("lb-m10-nf");
+    expect(matcher.match({ ...card, collectorNumber: null }, true).printingId).toBe("lb-m10-nf");
+    expect(matcher.match({ ...card, rawName: "Tarmogoyf", setCode: "fst", collectorNumber: null }, true).printingId).toBeNull();
+    expect(matcher.match({ ...card, rawName: "Tarmogoyf", setCode: "fst", collectorNumber: null, treatment: "borderless" }, true).printingId).toBe("tgoyf-fst-brd");
+    expect(matcher.match({ ...card, finish: "etched" }, true).printingId).toBeNull();
+    expect(matcher.match({ ...card, scryfallId: "incorrect-id" }, true).printingId).toBeNull();
+  });
+
   it("matches nonfoil via set+collector+foil", () => {
     const result = matcher.match({
       rawName: "Lightning Bolt",
@@ -127,7 +142,7 @@ describe("Level 0 — set_collector", () => {
     expect(result.printingId).toBe("lb-m10-f");
   });
 
-  it("falls through to name-based when setCode matches but collector number does not", () => {
+  it("rejects a listing when its collector number does not identify the printing", () => {
     const result = matcher.match({
       rawName: "Lightning Bolt",
       setCode: "m10",
@@ -140,7 +155,7 @@ describe("Level 0 — set_collector", () => {
       sourceUrl: "https://example.com",
       setName: null,
     });
-    expect(result.matchType).not.toBe("set_collector");
+    expect(result.matchType).toBe("unmatched");
   });
 
   // Raptor listed "Strike It Rich (Retro Frame) 12 Foil Uncommon Modern Horizons 2 NM/M";
@@ -227,7 +242,7 @@ describe("Level 0 — set_collector", () => {
 // ─── Level 1 — exact (name + set + foil) ──────────────────────────────────────
 
 describe("Level 1 — exact", () => {
-  it("returns confidence 0.75 when multiple candidates remain after set+finish narrowing", () => {
+  it("leaves same-set artwork unmatched when no treatment distinguishes it", () => {
     const result = matcher.match({
       rawName: "Tarmogoyf",
       setCode: "fst",
@@ -240,11 +255,7 @@ describe("Level 1 — exact", () => {
       sourceUrl: "https://example.com",
       setName: null,
     });
-    // Two candidates in fst: col 153 (regular) and col 310 (borderless) — both nonfoil.
-    // No treatment signal → pool stays at 2 after elimination → confidence 0.75.
-    expect(result.matchType).toBe("exact");
-    expect(result.confidence).toBe(0.75);
-    expect(result.printingId).toBe("tgoyf-fst-nf"); // col 153, lowest collector number first
+    expect(result).toMatchObject({ matchType: "unmatched", printingId: null });
   });
 
   it("resolves set from set name index when setCode not provided", () => {
@@ -289,9 +300,7 @@ describe("Level 2 — name_foil", () => {
     expect(result.confidence).toBe(0.85);
   });
 
-  it("falls to name_only at confidence 0.6 when multiple foil candidates remain", () => {
-    // Two foil Lightning Bolts, no set signal → pool stays at 2 after finish narrowing.
-    // With no set and multiple remaining, matchType degrades to name_only.
+  it("leaves multiple foil reprints unmatched when the set is missing", () => {
     const matcher2 = new CardMatcher();
     matcher2.buildForTesting([
       LIGHTNING_BOLT_M10_F,
@@ -309,21 +318,19 @@ describe("Level 2 — name_foil", () => {
       sourceUrl: "https://example.com",
       setName: null,
     });
-    expect(result.matchType).toBe("name_only");
-    expect(result.confidence).toBe(0.6);
+    expect(result).toMatchObject({ matchType: "unmatched", printingId: null });
   });
 });
 
 // ─── Level 3 — name only ──────────────────────────────────────────────────────
 
 describe("Level 3 — name_only", () => {
-  it("matches at confidence 0.6 when multiple printings exist (ignore foil)", () => {
-    // m10 nonfoil + m10 foil + m11 nonfoil = 3 candidates, foil flag ignored at L3
+  it("does not pick an arbitrary nonfoil reprint by name", () => {
     const result = matcher.match({
       rawName: "Lightning Bolt",
       setCode: null,
       collectorNumber: null,
-      isFoil: false,   // foil candidates exist but none match exactly at L2 in this test
+      isFoil: false,
       price: "1.00",
       priceType: "sell",
       condition: "NM",
@@ -331,18 +338,15 @@ describe("Level 3 — name_only", () => {
       sourceUrl: "https://example.com",
       setName: null,
     });
-    // At L2: foil=false → finds m10-nf and m11-nf (2 candidates) → name_foil confidence 0.7
-    // (This verifies L2 is hit rather than L3 in normal conditions)
-    expect(["name_foil", "name_only"]).toContain(result.matchType);
+    expect(result).toMatchObject({ matchType: "unmatched", printingId: null });
   });
 
-  it("matches card with no set info at name_only when single printing exists", () => {
-    // Tarmogoyf foil doesn't exist in our index — only nonfoils
+  it("rejects a foil listing if only nonfoil printings exist", () => {
     const result = matcher.match({
       rawName: "Tarmogoyf",
       setCode: null,
       collectorNumber: null,
-      isFoil: true,   // no foil tarmogoyf in index → L2 misses → falls to L3
+      isFoil: true,
       price: "100.00",
       priceType: "sell",
       condition: "NM",
@@ -350,8 +354,7 @@ describe("Level 3 — name_only", () => {
       sourceUrl: "https://example.com",
       setName: null,
     });
-    expect(result.matchType).toBe("name_only");
-    expect(result.confidence).toBe(0.6); // multiple nonfoil tarmogoyf candidates
+    expect(result).toMatchObject({ matchType: "unmatched", printingId: null }); // multiple nonfoil tarmogoyf candidates
   });
 });
 
@@ -415,8 +418,7 @@ describe("Level 4 — front_face", () => {
     expect(result.printingId).toBe("delver-isd-f");
   });
 
-  it("returns confidence 0.6 when multiple DFCs share a front face name", () => {
-    // Two nonfoil printings, finish can't narrow further → pool stays at 2.
+  it("leaves same-name front faces unmatched when multiple variants remain", () => {
     const matcher2 = new CardMatcher();
     matcher2.buildForTesting([
       DELVER_ISD_NF,
@@ -434,8 +436,7 @@ describe("Level 4 — front_face", () => {
       sourceUrl: "https://example.com",
       setName: null,
     });
-    expect(result.matchType).toBe("front_face");
-    expect(result.confidence).toBe(0.6);
+    expect(result).toMatchObject({ matchType: "unmatched", printingId: null });
   });
 });
 
@@ -445,7 +446,7 @@ describe("Level 5 — fuzzy", () => {
   it("matches at confidence 0.8 for 1 typo", () => {
     const result = matcher.match({
       rawName: "Lighning Bolt",   // missing 't' in lightning
-      setCode: null,
+      setCode: "m10",
       collectorNumber: null,
       isFoil: false,
       price: "1.00",
@@ -462,7 +463,7 @@ describe("Level 5 — fuzzy", () => {
   it("matches at confidence 0.6 for 2 typos", () => {
     const result = matcher.match({
       rawName: "Lghtning Blt",   // two missing characters
-      setCode: null,
+      setCode: "m10",
       collectorNumber: null,
       isFoil: false,
       price: "1.00",
@@ -520,7 +521,7 @@ describe("Level 6 — unmatched", () => {
 // ─── Treatment filtering ──────────────────────────────────────────────────────
 
 describe("treatment filtering", () => {
-  it("picks regular printing when no treatment signal provided", () => {
+  it("does not prefer standard art when another printing also fits", () => {
     const result = matcher.match({
       rawName: "Tarmogoyf",
       setCode: "fst",
@@ -533,8 +534,7 @@ describe("treatment filtering", () => {
       sourceUrl: "https://example.com",
       setName: null,
     });
-    expect(result.printingId).toBe("tgoyf-fst-nf"); // col 153, lowest collector
-    expect(result.confidence).toBe(0.75); // 2 candidates remain (no treatment to narrow)
+    expect(result).toMatchObject({ matchType: "unmatched", printingId: null });
   });
 
   it("filters to borderless via treatment field, confidence 1.0", () => {
@@ -619,9 +619,7 @@ describe("treatment filtering", () => {
     expect(result.confidence).toBe(1.0);
   });
 
-  it("does not zero out when treatment signal matches nothing in index", () => {
-    // All candidates are regular (no frameEffects), but we signal "showcase".
-    // narrow() should revert to full pool rather than returning empty.
+  it("rejects a treatment that disagrees with all matching printings", () => {
     const result = matcher.match({
       rawName: "Tarmogoyf",
       setCode: "fst",
@@ -635,8 +633,35 @@ describe("treatment filtering", () => {
       sourceUrl: "https://example.com",
       setName: null,
     });
-    // Should still return a match, not unmatched
-    expect(result.matchType).not.toBe("unmatched");
-    expect(result.printingId).not.toBeNull();
+    expect(result).toMatchObject({ matchType: "unmatched", printingId: null });
+  });
+});
+
+
+describe("localized listings without collector numbers", () => {
+  const card: ScrapedCard = { rawName: "Crop Rotation", setName: "Mystical Archive", setCode: null, collectorNumber: null,
+    language: "ja", finish: "nonfoil", isFoil: false, condition: "NM", price: "33.17", priceType: "sell", inStock: true, sourceUrl: "https://example.test" };
+  it("matches only an unambiguous Japanese printing, never English or another finish", () => {
+    const m = new CardMatcher();
+    const entry = { id: "jp", cardName: "Crop Rotation", setCode: "soa", setName: "Mystical Archive", collectorNumber: "116", isFoil: false, language: "ja" };
+    m.buildForTesting([entry, { ...entry, id: "en", language: "en", collectorNumber: "51" }]);
+    expect(m.match(card).printingId).toBe("jp");
+    m.buildForTesting([entry, { ...entry, id: "ambiguous", collectorNumber: "117" }]);
+    expect(m.match(card).printingId).toBeNull();
+    m.buildForTesting([{ ...entry, language: "en" }]);
+    expect(m.match(card).printingId).toBeNull();
+  });
+
+  it("requires the declared special treatment when several Japanese foils share a name", () => {
+    const matcher = new CardMatcher();
+    const entry = { cardName: "Crop Rotation", setCode: "soa", setName: "Mystical Archive", isFoil: true, language: "ja" };
+    matcher.buildForTesting([
+      { ...entry, id: "regular-foil", collectorNumber: "116" },
+      { ...entry, id: "silver-scroll", collectorNumber: "181", promoTypes: ["silverscroll"] },
+    ]);
+    const foil = { ...card, finish: "foil" as const, isFoil: true };
+    expect(matcher.match(foil).printingId).toBeNull();
+    expect(matcher.match({ ...foil, treatment: "silverscroll" }).printingId).toBe("silver-scroll");
+    expect(matcher.match({ ...foil, collectorNumber: "116", treatment: "silverscroll" }).printingId).toBeNull();
   });
 });

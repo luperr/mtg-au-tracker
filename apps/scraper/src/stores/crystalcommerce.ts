@@ -38,7 +38,7 @@
  *     from a fixed vocabulary ("- Foil", "- Foil - Borderless", "- Extended
  *     Art"). Only known suffixes are stripped, because plenty of real card
  *     names contain " - " themselves.
- *   - Non-English variants are skipped — we have no printing-language dimension.
+ *   - Language is retained; explicit Japanese artwork overrides generic English stock labels.
  *   - The server drops connections when pushed, hence the retry loop on top of
  *     BaseScraper's 500ms pacing.
  */
@@ -65,9 +65,11 @@ const cacheKey = (storeId: string) => `crystalcommerce-${storeId}-categories`;
 // on a borderless or showcase printing, but "usually" isn't good enough to
 // assert a treatment the matcher will then filter on.
 
-type TitleSuffix = { finish?: "foil" | "etched"; treatment?: string };
+type TitleSuffix = { language?: string; finish?: "foil" | "etched"; treatment?: string };
 
 const TITLE_SUFFIXES: Record<string, TitleSuffix> = {
+  "japanese alternate art": { language: "ja" },
+  "silver scroll foil": { finish: "foil", treatment: "silverscroll" },
   "foil": { finish: "foil" },
   "foil etched": { finish: "etched" },
   "etched foil": { finish: "etched" },
@@ -93,6 +95,7 @@ const TITLE_SUFFIXES: Record<string, TitleSuffix> = {
 const COLLECTOR_NUM_RE = /\s*\((\d{3,4})\)\s*$/;
 
 export interface ParsedTitle {
+  language?: string;
   cardName: string;
   collectorNumber: string | null;
   finish: "nonfoil" | "foil" | "etched";
@@ -104,6 +107,7 @@ export interface ParsedTitle {
  *   → { cardName: "Genku, Future Shaper", finish: "foil", treatment: "borderless" }
  */
 export function parseProductTitle(title: string): ParsedTitle {
+  let language: string | undefined;
   const parts = title.split(" - ").map((p) => p.trim());
 
   let finish: "nonfoil" | "foil" | "etched" = "nonfoil";
@@ -114,6 +118,7 @@ export function parseProductTitle(title: string): ParsedTitle {
   while (parts.length > 1) {
     const suffix = TITLE_SUFFIXES[parts[parts.length - 1].toLowerCase()];
     if (!suffix) break;
+    if (suffix.language) language = suffix.language;
     if (suffix.finish) finish = suffix.finish;
     if (suffix.treatment) treatment = suffix.treatment;
     parts.pop();
@@ -128,12 +133,12 @@ export function parseProductTitle(title: string): ParsedTitle {
     cardName = cardName.slice(0, collectorMatch.index).trim();
   }
 
-  return { cardName, collectorNumber, finish, treatment };
+  return { cardName, collectorNumber, finish, treatment, ...(language ? { language } : {}) };
 }
 
 /**
  * Variant descriptions read "NM-Mint, English" or "Light Play, Japanese".
- * Returns null for languages we can't represent as a printing.
+ * Unknown conditions are rejected; language is carried into matching.
  */
 export function parseVariantDescription(desc: string): { condition: string; language: string } | null {
   const parts = desc.split(",").map((p) => p.trim()).filter(Boolean);
@@ -148,7 +153,6 @@ export function parseVariantDescription(desc: string): { condition: string; lang
   if (!isKnownCondition(condition)) return null;
 
   const language = parts.length > 1 ? parts[parts.length - 1] : "English";
-  if (language.toLowerCase() !== "english") return null;
 
   return { condition, language };
 }
@@ -214,7 +218,7 @@ export function parseCategoryPage(html: string, baseUrl: string, fallbackSetName
     const href = $product.find("div.image a, div.meta a").first().attr("href");
     const sourceUrl = href ? new URL(href, baseUrl).toString() : baseUrl;
 
-    const { cardName, collectorNumber, finish, treatment } = parseProductTitle(title);
+    const { cardName, collectorNumber, finish, treatment, language: titleLanguage } = parseProductTitle(title);
 
     // The detail-layout block is the only one listing every variant; the grid
     // and list blocks show just the priciest in-stock one.
@@ -230,7 +234,11 @@ export function parseCategoryPage(html: string, baseUrl: string, fallbackSetName
       const price = parsePrice($form.attr("data-price") ?? $variant.find(".price").first().text());
       if (!price) return;
 
+      const languages: Record<string, string> = { english: "en", japanese: "ja", german: "de", french: "fr",
+        spanish: "es", italian: "it", portuguese: "pt", korean: "ko", russian: "ru", "simplified chinese": "zhs", "traditional chinese": "zht" };
+      const language = titleLanguage ?? languages[parsed.language.toLowerCase()] ?? parsed.language.toLowerCase();
       cards.push({
+        ...(language !== "en" ? { language } : {}),
         rawName: cardName,
         setCode: null,
         setName: $form.attr("data-category")?.trim() || fallbackSetName,

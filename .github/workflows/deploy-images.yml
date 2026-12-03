@@ -30,10 +30,10 @@ jobs:
       matrix:
         include:
           - name: scraper
-            image: ghcr.io/luperr/scrymarket-scraper
+            image: ghcr.io/${{ github.repository_owner }}/scrymarket-scraper
             dockerfile: docker/Dockerfile.scraper
           - name: web
-            image: ghcr.io/luperr/scrymarket-web
+            image: ghcr.io/${{ github.repository_owner }}/scrymarket-web
             dockerfile: docker/Dockerfile.web
     steps:
       - uses: actions/checkout@v4

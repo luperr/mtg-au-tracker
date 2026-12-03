@@ -48,7 +48,7 @@ export class ChallengeDetectedError extends Error {}
  * slower and hit the struggling server harder.
  */
 export class RetryableHttpError extends Error {
-  constructor(readonly status: number, url: string) {
+  constructor(readonly status: number, url: string, readonly retryAfterMs?: number) {
     super(`HTTP ${status} (retryable) fetching ${url}`);
   }
 }
@@ -203,7 +203,9 @@ export abstract class BaseScraper implements StoreScraper {
         return await attempt();
       } catch (err) {
         if (!isTransientFetchError(err) || i >= HTTP_MAX_RETRIES) throw err;
-        const backoff = HTTP_RETRY_BACKOFF_MS[i];
+        const retryAfter = err instanceof RetryableHttpError ? err.retryAfterMs ?? 0 : 0;
+        if (retryAfter > 60_000) throw err;
+        const backoff = Math.max(HTTP_RETRY_BACKOFF_MS[i], retryAfter) + Math.floor(Math.random() * 250);
         const status = err instanceof RetryableHttpError ? err.status : undefined;
         log.warn(
           { url, status, err: status === undefined ? String(err) : undefined, attempt: i + 1, backoff },
@@ -268,13 +270,15 @@ export abstract class BaseScraper implements StoreScraper {
    * statuses are still retried, so a blip mid-pagination doesn't read as the
    * end of the catalogue.
    */
-  protected async postJson<T>(url: string, body: unknown): Promise<T> {
+  protected async postJson<T>(url: string, body: unknown, inspect?: (result: T) => void): Promise<T> {
     await this.rateLimit();
-    const text = await this.withRetry(url, () =>
-      this.fetchTextPlain(url, "application/json", JSON.stringify(body)),
-    );
-    this.lastRequestAt = Date.now();
-    return JSON.parse(text) as T;
+    return this.withRetry(url, async () => {
+      const text = await this.fetchTextPlain(url, "application/json", JSON.stringify(body));
+      this.lastRequestAt = Date.now();
+      const result = JSON.parse(text) as T;
+      inspect?.(result);
+      return result;
+    });
   }
 
   // Plain fetch() with bot-challenge detection. Classifies on the body first,
@@ -308,7 +312,11 @@ export abstract class BaseScraper implements StoreScraper {
       throw new ChallengeDetectedError(`HTTP 403 — likely bot challenge`);
     }
     if (RETRYABLE_STATUSES.has(response.status)) {
-      throw new RetryableHttpError(response.status, url);
+      const after = response.headers.get("Retry-After");
+      const milliseconds = after && /^\d+$/.test(after)
+        ? Number(after) * 1000
+        : after ? Date.parse(after) - Date.now() : NaN;
+      throw new RetryableHttpError(response.status, url, Number.isNaN(milliseconds) ? undefined : Math.max(0, milliseconds));
     }
     if (!response.ok) {
       throw new Error(`HTTP ${response.status} fetching ${url}`);

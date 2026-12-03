@@ -49,6 +49,20 @@ export function parseSkuData(sku: string | null | undefined): SkuData {
     };
   }
 
+  // ScryPOS: MTG-LANG-SET-COLLECTOR-FINISH-CONDITION, e.g. MTG-EN-SOA-34-NO-1.
+  const scrypos = /^MTG-[A-Z]{2}-([A-Z0-9]{2,6})-(\d+[a-z]?)-(NO|NF|FO|F|ETCHED)-\d+$/i.exec(sku);
+  if (scrypos) {
+    return {
+      setCode: scrypos[1].toLowerCase(),
+      collectorNumber: scrypos[2].toLowerCase().replace(/^0+(?=\d)/, ""),
+      isFoil: !/^(NO|NF)$/i.test(scrypos[3]),
+    };
+  }
+
+  // StorePass places the finish before its random stock identifier.
+  const storepass = /^MTG-([A-Z0-9]{2,6})-(\d{1,4}[a-z]?)-(NF|F|FOIL|ETCHED)-[A-Z0-9]+-\d+$/i.exec(sku);
+  if (storepass) return { setCode: storepass[1].toLowerCase(), collectorNumber: storepass[2], isFoil: storepass[3].toUpperCase() !== "NF" };
+
   // Format B: MTG-SET-COLLECTOR-RANDOMSUFFIX  e.g. "MTG-TLA-336-01WREUQWQQ"
   const formatB = sku.match(/^MTG-([A-Z0-9]{2,6})-(\d{1,4}[a-z]?)-/i);
   if (formatB) {

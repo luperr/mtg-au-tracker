@@ -12,7 +12,7 @@ import {
   type ProductTypeResponse,
   type StorefrontResponse,
 } from "./shopify-graphql.js";
-import { mapProduct } from "./shopify.js";
+import { mapProduct, ShopifyScraper } from "./shopify.js";
 import type { ShopifyStoreConfig } from "./stores.config.js";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -419,4 +419,138 @@ describe("storefrontUrl", () => {
     expect(storefrontUrl("https://thegamesdistrict.com"))
       .toBe(`https://thegamesdistrict.com/api/${STOREFRONT_API_VERSION}/graphql.json`);
   });
+});
+
+describe("Shopify catalogue scopes", () => {
+  const config = {
+    id: "sample", baseUrl: "https://example.com", collectionHandles: ["early-mtg", "recent-mtg"],
+    strictMatching: true as const, productTypes: ["MTG Single"],
+  };
+
+  class MockScraper extends ShopifyScraper {
+    readonly calls: unknown[] = [];
+    constructor(private readonly pages: unknown[], scope: ShopifyStoreConfig = config) { super(scope); }
+    protected override async postJson<T>(_url: string, body: unknown): Promise<T> {
+      this.calls.push(body);
+      if (!this.pages.length) throw new Error("Unexpected extra request");
+      return this.pages.shift() as T;
+    }
+  }
+
+  function page(nodes: ReturnType<typeof productNode>[], more = false) {
+    return { data: { collection: response(nodes, more).data! } };
+  }
+
+  async function collect(scraper: ShopifyScraper) {
+    const cards = [];
+    for await (const card of scraper.scrapeAll()) cards.push(card);
+    return cards;
+  }
+
+  it("walks pages and collections in order, skipping overlapping products, duplicate variants and sealed products", async () => {
+    const duplicate = productNode({
+      variants: {
+        edges: [{ node: variantNode() }, { node: variantNode() }],
+        pageInfo: { hasNextPage: false },
+      },
+    });
+    const second = productNode({
+      id: "gid://shopify/Product/23456",
+      title: "Ponder [Lorwyn]",
+      variants: { edges: [{ node: variantNode({ id: "gid://shopify/ProductVariant/556" }) }], pageInfo: { hasNextPage: false } },
+    });
+    const sealed = productNode({ id: "gid://shopify/Product/34567", productType: "MTG Sealed" });
+    const scraper = new MockScraper([page([duplicate], true), page([second]), page([duplicate, sealed])]);
+    const cards = await collect(scraper);
+    expect(cards.map((card) => [card.rawName, card.sourceUrl.split("?")[1]])).toEqual([
+      ["Arcane Signet", "variant=555"], ["Ponder", "variant=556"],
+    ]);
+    expect(scraper.calls.map((call) => (call as { variables: unknown }).variables)).toMatchObject([
+      { handle: "early-mtg", cursor: null }, { handle: "early-mtg", cursor: "cursor-0" },
+      { handle: "recent-mtg", cursor: null },
+    ]);
+  });
+
+  it("allows an empty scope but fails the whole iterator when another collection is missing", async () => {
+    const empty = new MockScraper([page([]), page([productNode()])]);
+    expect(await collect(empty)).toHaveLength(1);
+    const partial = new MockScraper([page([productNode()]), { data: { collection: null } }]);
+    await expect(collect(partial)).rejects.toThrow(/recent-mtg.*not found/);
+  });
+
+  it("fails on repeated cursors", async () => {
+    const scraper = new MockScraper([page([productNode()], true), page([productNode()], true)]);
+    await expect(collect(scraper)).rejects.toThrow(/repeated Shopify cursor/);
+  });
+
+  it("rejects ambiguous, duplicated or invalid collection scopes before requests", () => {
+    expect(() => new MockScraper([], { ...config, collectionHandle: null })).toThrow(/exactly one/);
+    for (const collectionHandles of [[], ["early-mtg", "early-mtg"], ["../products"]]) {
+      expect(() => new MockScraper([], { ...config, collectionHandles })).toThrow(/invalid or duplicate/);
+    }
+  });
+
+  it("preserves the legacy single and null scopes", async () => {
+    const single = new MockScraper([page([productNode()])], { ...config, collectionHandles: undefined, collectionHandle: "mtg" });
+    expect(await collect(single)).toHaveLength(1);
+    const whole = new MockScraper([response([productNode()])], {
+      id: "whole", baseUrl: config.baseUrl, collectionHandle: null,
+    });
+    expect(await collect(whole)).toHaveLength(1);
+    expect(whole.calls).toMatchObject([{ variables: { query: "available_for_sale:true" } }]);
+  });
+
+  it("rejects incomplete variant pages before the store can reconcile", async () => {
+    const clipped = productNode({
+      variants: { edges: [{ node: variantNode() }], pageInfo: { hasNextPage: true } },
+    });
+    await expect(collect(new MockScraper([page([clipped])]))).rejects.toThrow(/incomplete Shopify variant/);
+  });
+
+  it("keeps the foil, condition, language and stock from the individual 88 Games Arena variant", () => {
+    const node = productNode({
+      title: "Bender's Waterskin [TLA - 255]",
+      productType: "Magic: The Gathering Singles",
+      options: [{ name: "Condition" }, { name: "Language" }, { name: "Finish" }].map(({ name }) => ({ name, values: [] })),
+      variants: {
+        edges: [
+          { node: variantNode({ sku: "8890417", title: "Near Mint / English / Normal",
+            selectedOptions: [
+              { name: "Condition", value: "Near Mint" }, { name: "Language", value: "English" }, { name: "Finish", value: "Normal" },
+            ] }) },
+          { node: variantNode({ id: "gid://shopify/ProductVariant/556", sku: "8890422", title: "Near Mint / English / Foil",
+            availableForSale: false, selectedOptions: [
+              { name: "Condition", value: "Near Mint" }, { name: "Language", value: "English" }, { name: "Finish", value: "Foil" },
+            ] }) },
+          { node: variantNode({ id: "gid://shopify/ProductVariant/557", sku: "8890423", title: "Near Mint / Japanese / Foil",
+            selectedOptions: [
+              { name: "Condition", value: "Near Mint" }, { name: "Language", value: "Japanese" }, { name: "Finish", value: "Foil" },
+            ] }) },
+        ],
+        pageInfo: { hasNextPage: false },
+      },
+    });
+    const cards = mapProduct(toShopifyProduct(node), {
+      ...config, productTypes: ["Magic: The Gathering Singles"],
+    });
+    expect(cards).toMatchObject([
+      { setCode: "tla", collectorNumber: "255", finish: "nonfoil", inStock: true },
+      { setCode: "tla", collectorNumber: "255", finish: "foil", inStock: false },
+      { setCode: "tla", collectorNumber: "255", finish: "foil", inStock: true, language: "ja" },
+    ]);
+  });
+  it("covers tied creation timestamps with overlapping title queries and a complement", async () => {
+    const node = productNode({ createdAt: "2025-11-01T06:32:00Z" });
+    const limit = { errors: [{ message: "Platform limit for pagination (25000 items) exceeded" }] };
+    const scraper = new MockScraper([
+      response([node], true), limit, response([node], true), limit,
+      ...Array.from({ length: 37 }, () => response([node])),
+    ], { id: "tied", baseUrl: config.baseUrl, collectionHandle: null });
+    expect(await collect(scraper)).toHaveLength(1);
+    const queries = scraper.calls.map((call) => (call as { variables: { query: string } }).variables.query);
+    expect(queries.some((query) => query.includes("AND title:a*"))).toBe(true);
+    expect(queries.at(-1)).toContain("AND -title:a*");
+    expect(queries.at(-1)).toContain("AND -title:9*");
+  });
+
 });

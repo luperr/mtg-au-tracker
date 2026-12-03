@@ -172,6 +172,16 @@ const FINISH_PREFIX = /^(ETCHED )?FOIL\s+/;
 
 /** Returns null when the product should be skipped entirely (unhandled variant type). */
 export function parseStandardTitle(product: ShopifyProduct): StandardTitleResult | null {
+  // Keep language in mapProduct's original title, and remove these annotations
+  // here so a trailing language marker cannot be mistaken for a set or name.
+  const cleanLanguage = product.title
+    .replace(/\s*\((?:JP|Japanese)(?: Alternate Art)?\)\s*/gi, " ")
+    .replace(/\s+-\s+(?:JP|Japanese) Alternate Art(?=\s+-\s+|$)/gi, "")
+    .replace(/\s*\(Silver Scroll Foil\)\s*/gi, " ")
+    .replace(/\s+-\s+Silver Scroll Foil(?=\s+-\s+|$)/gi, "")
+    .trim();
+  if (cleanLanguage !== product.title) product = { ...product, title: cleanLanguage };
+
   // Left in, the prefix became part of the card name, so these listings could only
   // ever match by collector number — and never by name when that number was wrong.
   const finishPrefix = FINISH_PREFIX.exec(product.title);

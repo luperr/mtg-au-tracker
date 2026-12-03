@@ -23,7 +23,13 @@ export interface ShopifyStoreConfig {
   // store sells nothing but MTG singles and has no collection naming them —
   // Shopify's virtual "all" collection isn't exposed to the Storefront API. The
   // whole in-stock catalogue is then walked with no product-type filter.
-  collectionHandle: string | null;
+  collectionHandle?: string | null;
+  /** Explicit, ordered collection scope. Mutually exclusive with collectionHandle. */
+  collectionHandles?: readonly string[];
+  /** Exact allowlist for mixed collections and large catalogue fallback. */
+  productTypes?: readonly string[];
+  /** Reject ambiguous printing/finish assignments for newly onboarded stores. */
+  strictMatching?: true;
   // Per-store product-title dialect. Omit for the default parser (SKU first,
   // then the title conventions in title-parsers/standard.ts). Each value maps to
   // one file in title-parsers/, which documents the shape it reads.
@@ -32,7 +38,7 @@ export interface ShopifyStoreConfig {
   //                        e.g. "Zenos yae Galvus (Borderless) 384 Rare FINAL FANTASY Foil NM/M"
   //   "flag-prefix"        "[FOIL] Mountain (Chocobo Track Foil) #481 - LAND FIC - Commander: FINAL FANTASY"
   //   "set-slash-collector" "Haru-Onna PLST/SOK-132" — Scryfall set + collector after the name
-  titleFormat?: "all-in-title" | "flag-prefix" | "set-slash-collector";
+  titleFormat?: "retailer-catalogue" | "all-in-title" | "flag-prefix" | "set-slash-collector" | "pipe-printing" | "bracket-code" | "variant-code" | "collector-set-title";
   // true: variants represent physical store locations (e.g. "Bendigo", "Geelong"),
   // not condition/foil. Collapse per-foil-type; condition implied NM; foil from SKU;
   // inStock = true if any location variant is available. (GUF-style stores.)
@@ -254,6 +260,202 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "archivum_custodio", name: "Archivum Custodio", baseUrl: "https://archivumcustodio.com", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 6.0, shopify: { collectionHandle: "buy-singles" },
   },
+  {
+    id: "fabled_games", name: "Fabled Games", baseUrl: "https://fabledgames.store", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "magic-the-gathering-singles", strictMatching: true, productTypes: ["MTG Single"] },
+  },
+  {
+    id: "one_place_tcs", name: "One Place Trading Card Shop", baseUrl: "https://oneplacetcs.com.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "magic-the-gathering-singles", strictMatching: true, productTypes: ["MTG Single"] },
+  },
+  {
+    id: "moon_mtg", name: "Moon MTG", baseUrl: "https://moonmtg.com", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "cards-in-stock", strictMatching: true, productTypes: [""], titleFormat: "variant-code" },
+  },
+  {
+    id: "deck_forge", name: "Deck Forge", baseUrl: "https://deckforge.com.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "magic-the-gathering-in-stock", strictMatching: true, productTypes: ["MTG Single"], titleFormat: "collector-set-title" },
+  },
+  {
+    id: "games_arena_88", name: "88 Games Arena", baseUrl: "https://www.88gamesarena.com.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: 8,
+    shopify: { collectionHandle: "mtg-singles-australia-88-games-arena", strictMatching: true, productTypes: ["Magic: The Gathering Singles"] },
+  },
+  {
+    id: "heretics_haven", name: "Heretics Haven TCG", baseUrl: "https://tcg.hereticshaven.com.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: 10.2,
+    shopify: { collectionHandle: "mtg-singles", strictMatching: true, productTypes: ["MTG Single"] },
+  },
+  {
+    id: "adventurers_guild", name: "The Adventurers Guild", baseUrl: "https://www.theadventurersguild.com.au", scraperEnabled: false,
+    logoUrl: "https://cdn.shopify.com/s/files/1/0735/5219/9959/files/Untitled_design_2_412cced0-c5b7-480c-bd10-347a848f3d23.webp?height=628&pad_color=ffffff&v=1704772100&width=1200", flatShippingAud: null,
+    shopify: { collectionHandle: "mtg-singles-1", strictMatching: true, productTypes: ["Magic: The Gathering TCG"] },
+  },
+  {
+    id: "good_games_adelaide", name: "Good Games Adelaide", baseUrl: "https://ggadelaide.com.au", scraperEnabled: false,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "mtg-singles-instock", strictMatching: true, productTypes: ["Magic: The Gathering TCG"] },
+  },
+  {
+    id: "good_games_morley", name: "Good Games Morley", baseUrl: "https://goodgamesmorley.com.au", scraperEnabled: false,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: null, strictMatching: true, productTypes: ["MTG Single", "Magic: The Gathering TCG"] },
+  },
+  {
+    id: "rnr_hobbies", name: "R&R Hobbies", baseUrl: "https://www.rnrhobbies.com.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: 14.5,
+    shopify: { collectionHandle: "mtg-singles", strictMatching: true, productTypes: ["MTG Singles"], titleFormat: "bracket-code" },
+  },
+  {
+    id: "urban_empire", name: "Urban Empire Collectables", baseUrl: "https://urbanempirecollectables.com", scraperEnabled: false,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "magic-the-gathering-singles", strictMatching: true, productTypes: ["Singles"], titleFormat: "collector-set-title" },
+  },
+  {
+    id: "hoko_collectables", name: "HOKO Collectables", baseUrl: "https://www.hokocollectables.com", scraperEnabled: false,
+    logoUrl: null, flatShippingAud: 3,
+    shopify: { collectionHandle: "mtg-singles", strictMatching: true, productTypes: ["MTG Single", "Magic: The Gathering Single", "Trading Card Single"], titleFormat: "collector-set-title" },
+  },
+  {
+    id: "hololuck", name: "Hololuck", baseUrl: "https://hololuck.com.au", scraperEnabled: false,
+    logoUrl: null, flatShippingAud: 10,
+    shopify: { collectionHandle: "mtg-singles", strictMatching: true, productTypes: ["Singles"] },
+  },
+  {
+    id: "eternal_magic", name: "Eternal Magic", baseUrl: "https://eternalmagic.cc", scraperEnabled: true,
+    logoUrl: "https://eternalmagic.cc/cdn/shop/files/EM_logo-long_0efec138-fab7-44ec-bc7e-5ff8fcb01efe_1396x630.png?v=1758034765", flatShippingAud: null,
+    shopify: { collectionHandle: "mtg-singles-instock", strictMatching: true, productTypes: ["MTG Single"] },
+  },
+  {
+    id: "holo_collectables", name: "Holo Collectables", baseUrl: "https://holocollectables.com.au", scraperEnabled: false,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "mtg", strictMatching: true },
+  },
+  {
+    id: "mighty_cool_games", name: "Mighty Cool Games", baseUrl: "https://mightycoolgames.com.au", scraperEnabled: false,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "mtg-singles-available", strictMatching: true, productTypes: ["MTG Single"] },
+  },
+  {
+    id: "jenes_mtg", name: "Jene's MTG", baseUrl: "https://jenesmtg.com.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: null, strictMatching: true, titleFormat: "pipe-printing" },
+  },
+  {
+    id: "luna_cards", name: "Luna Cards", baseUrl: "https://www.lunacards.com.au", scraperEnabled: true,
+    logoUrl: "https://www.lunacards.com.au/cdn/shop/files/Google_Account_DP.png?v=1725519178", flatShippingAud: null,
+    shopify: { collectionHandle: null, strictMatching: true, productTypes: ["MTG Single"] },
+  },
+  {
+    id: "good_games_modbury", name: "Good Games Modbury", baseUrl: "https://ggmodbury.com.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "mtg-in-stock", strictMatching: true, titleFormat: "retailer-catalogue", productTypes: ["Magic: The Gathering TCG"] },
+  },
+  {
+    id: "manacat", name: "ManaCat", baseUrl: "https://manacat.com.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "mtg-singles", strictMatching: true, titleFormat: "retailer-catalogue", productTypes: ["MTG Single"] },
+  },
+  {
+    id: "games_shed", name: "Games Shed", baseUrl: "https://gamesshed.com.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "magic-the-gathering-singles", strictMatching: true, titleFormat: "retailer-catalogue", productTypes: ["Magic: The Gathering Singles"] },
+  },
+  {
+    id: "mayhem_collectables", name: "Mayhem Collectables", baseUrl: "https://www.mayhemcollectables.com.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "mtg-singles", strictMatching: true, titleFormat: "retailer-catalogue" },
+  },
+  {
+    id: "card_armada", name: "Card Armada", baseUrl: "https://thecardarmada.com.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "mtg-singles", strictMatching: true, titleFormat: "retailer-catalogue", productTypes: ["MTG Singles"] },
+  },
+  {
+    id: "frenly_bricks", name: "Frenly Bricks", baseUrl: "https://frenlybricks.store", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "magic-the-gathering-singles", strictMatching: true, titleFormat: "retailer-catalogue", productTypes: ["Trading Cards"] },
+  },
+  {
+    id: "turtle_tcg", name: "Turtle TCG", baseUrl: "https://turtletcg.com.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "all-magic-singles", strictMatching: true, titleFormat: "retailer-catalogue", productTypes: ["Magic: The Gathering TCG"] },
+  },
+  {
+    id: "cardbot", name: "CardBot", baseUrl: "https://cardbot.com.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "magic-the-gathering", strictMatching: true, titleFormat: "retailer-catalogue", productTypes: ["Magic: The Gathering TCG", "MTG Single", "MTG Singles"] },
+  },
+  {
+    id: "mint_collectables", name: "Mint Collectables", baseUrl: "https://mintcollectables.com.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "magic-the-gathering-singles", strictMatching: true, productTypes: ["Magic: The Gathering TCG"], titleFormat: "retailer-catalogue" },
+  },
+  {
+    id: "wonderland_games", name: "Wonderland Games", baseUrl: "https://www.wonderlandgames.com.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "mtg-singles-binderpos", strictMatching: true, productTypes: ["Magic: The Gathering TCG"], titleFormat: "retailer-catalogue" },
+  },
+  {
+    id: "duellers_den", name: "Duellers Den", baseUrl: "https://duellersden.com.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "magic-the-gathering-singles-gl", strictMatching: true, productTypes: ["Magic: The Gathering TCG"], titleFormat: "retailer-catalogue" },
+  },
+  {
+    id: "turn_order_games", name: "Turn Order Games", baseUrl: "https://www.turnordergames.com.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "magic-the-gathering", strictMatching: true, productTypes: ["Magic: The Gathering TCG"], titleFormat: "retailer-catalogue" },
+  },
+  {
+    id: "kc_collectibles", name: "KC Collectibles", baseUrl: "https://kccollectibles.com.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "magic-the-gathering-singles", strictMatching: true, productTypes: ["Magic: The Gathering TCG"], titleFormat: "retailer-catalogue" },
+  },
+  {
+    id: "cardboard_vault", name: "Cardboard Vault", baseUrl: "https://cardboardvault.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "magic-the-gathering-singles-1", strictMatching: true, productTypes: ["Magic: The Gathering TCG"], titleFormat: "retailer-catalogue" },
+  },
+  {
+    id: "horizon_trading_cards", name: "Horizon Trading Cards", baseUrl: "https://horizontradingcards.com", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "mtg-singles", strictMatching: true, productTypes: ["Magic: The Gathering TCG"], titleFormat: "retailer-catalogue" },
+  },
+  {
+    id: "good_games_greensborough", name: "Good Games Greensborough", baseUrl: "https://gggreensborough.com.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "mtg", strictMatching: true, productTypes: ["Magic: The Gathering TCG"], titleFormat: "retailer-catalogue" },
+  },
+  {
+    id: "zen_collective", name: "Zen Collective", baseUrl: "https://zencollectiveshop.co", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "mtg-lorwyn-eclipsed", strictMatching: true, productTypes: ["Magic: The Gathering TCG"], titleFormat: "retailer-catalogue" },
+  },
+  {
+    id: "wargaming_agency", name: "Wargaming Agency", baseUrl: "https://wargamingagency.com", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "magic-the-gathering-singles", strictMatching: true, productTypes: ["Magic: The Gathering TCG"], titleFormat: "retailer-catalogue" },
+  },
+  {
+    id: "the_collectorsmith", name: "The CollectorSmith", baseUrl: "https://www.thecollectorsmith.com.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "mtg-singles-gl", strictMatching: true, productTypes: ["Magic: The Gathering TCG"], titleFormat: "retailer-catalogue" },
+  },
+  {
+    id: "heroes_quarters", name: "Heroes Quarters", baseUrl: "https://heroesquarters.com.au", scraperEnabled: true,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "magic-singles", strictMatching: true, productTypes: ["Single"], titleFormat: "retailer-catalogue" },
+  },
+  {
+    id: "omega_games", name: "Omega Games Busselton", baseUrl: "https://omegagames.com.au", scraperEnabled: false,
+    logoUrl: null, flatShippingAud: null,
+    shopify: { collectionHandle: "tcg-singles", strictMatching: true },
+  },
+  { id: "the_vault", name: "The Vault", baseUrl: "https://the-vault.com.au", scraperEnabled: false, logoUrl: null, flatShippingAud: null },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 

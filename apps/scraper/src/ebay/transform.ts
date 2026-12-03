@@ -23,6 +23,7 @@
  */
 
 import type { ScrapedCard } from "@mtg-au/shared";
+import { extractTreatment } from "@mtg-au/shared";
 import type { EbayItemSummary } from "./browse-client.js";
 import { emptySetRecognizer, recognizeSetFromDb, type SetRecognizer } from "./set-recognizer.js";
 
@@ -354,7 +355,9 @@ const NOISE_WORDS = [
   /\bgalaxy\s*foil\b/gi,
   /\btextured\s*foil\b/gi,
   /\buniverses\s*(beyond|within)\b/gi,
-  /\bjapanese\b/gi,
+  /\b(?:japanese|jp)\b/gi,
+  /\balternate[ -]art\b/gi,
+  /\bsilver scroll\b/gi,
   /\benglish\b/gi,
   /\b(promo|prerelease\s*promo|buy[- ]a[- ]box)\b/gi,
   // Common filler
@@ -463,7 +466,9 @@ export function transformEbayItem(item: EbayItemSummary, recognizer: SetRecogniz
   const isFoil = finish !== "nonfoil";
   const condition = extractCondition(item.title, item.condition ?? "");
   const setName = extractSetName(item.title, recognizer);
-  const rawName = extractCardName(item.title, setName);
+  const collector = /#(\d+[a-z]?)\b/i.exec(item.title);
+  const nameTitle = collector ? item.title.replace(collector[0], " ") : item.title;
+  const rawName = extractCardName(nameTitle, setName);
 
   // If card name is too short after cleaning, it's likely junk
   if (rawName.length < 2) return null;
@@ -472,12 +477,14 @@ export function transformEbayItem(item: EbayItemSummary, recognizer: SetRecogniz
     rawName,
     setCode: null,        // eBay doesn't provide Scryfall set codes
     setName,
-    collectorNumber: null, // eBay doesn't provide collector numbers
+    collectorNumber: collector?.[1].toLowerCase() ?? null,
+    language: /\b(?:japanese|jp)\b/i.test(item.title) ? "ja" : "en",
     price,
     priceType: "sell",
     condition,
     isFoil,
     finish,
+    treatment: extractTreatment(item.title),
     inStock: true,         // Active eBay listings are implicitly in stock
     sourceUrl: item.itemWebUrl,
     shippingCost: extractShipping(item),

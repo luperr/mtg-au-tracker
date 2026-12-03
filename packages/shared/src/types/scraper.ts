@@ -5,6 +5,8 @@
 // Raw data extracted from a store page before it's matched to a Scryfall printing.
 export interface ScrapedCard {
   rawName: string;
+  language?: string;
+  scryfallId?: string;             // Verified source Scryfall ID, without a finish suffix
   setCode: string | null;        // Scryfall set code if the store provides it (e.g. "dmu")
   setName: string | null;        // Human-readable set name if available
   collectorNumber: string | null; // Collector number if the store provides it (e.g. "149")
