@@ -49,7 +49,7 @@ import { BaseScraper } from "./base-scraper.js";
 import { logger } from "../lib/logger.js";
 import { CC_MAX_RETRIES, CC_RETRY_BACKOFF_MS, CC_FULL_SCAN_DAYS, CC_CONCURRENCY } from "../lib/config.js";
 import { ProbeCache } from "../lib/probe-cache.js";
-import { mapConcurrentStream } from "../lib/utils.js";
+import { mapConcurrentStream, parsePrice } from "../lib/utils.js";
 import type { CrystalCommerceStoreConfig } from "./stores.config.js";
 
 const log = logger.child({ component: "crystalcommerce" });
@@ -151,13 +151,6 @@ export function parseVariantDescription(desc: string): { condition: string; lang
   if (language.toLowerCase() !== "english") return null;
 
   return { condition, language };
-}
-
-/** "AUD$ 1,760.00" → "1760.00". Returns null if no number is present. */
-export function parsePrice(raw: string): string | null {
-  const match = /([\d,]+\.\d{2})/.exec(raw);
-  if (!match) return null;
-  return match[1].replace(/,/g, "");
 }
 
 export interface CategoryLink {

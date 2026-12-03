@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import {
   parseProductTitle,
   parseVariantDescription,
-  parsePrice,
   parseCategoryLinks,
   parseCategoryPage,
   hasNextPage,
@@ -137,17 +136,6 @@ describe("parseVariantDescription", () => {
     expect(parseVariantDescription("All variants")).toBeNull();
     expect(parseVariantDescription("Add to Cart, English")).toBeNull();
     expect(parseVariantDescription("$4.50, English")).toBeNull();
-  });
-});
-
-describe("parsePrice", () => {
-  it("strips the currency prefix and thousands separators", () => {
-    expect(parsePrice("AUD$ 760.00")).toBe("760.00");
-    expect(parsePrice("AUD$ 1,760.00")).toBe("1760.00");
-  });
-
-  it("returns null when there is no price", () => {
-    expect(parsePrice("Out of stock.")).toBeNull();
   });
 });
 

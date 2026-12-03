@@ -60,6 +60,7 @@
     "scrape:dragonslair": "tsx src/stores/run-store.ts dragons_lair",
     "scrape:archivumcustodio": "tsx src/stores/run-store.ts archivum_custodio",
     "scrape:cardtastic": "tsx src/stores/run-store.ts cardtastic",
+    "scrape:grandjgames": "tsx src/stores/run-store.ts grand_j_games",
     "compute:market-stats": "tsx src/market/compute-market-stats.ts",
     "refresh:set-card-daily": "tsx src/market/refresh-set-card-daily.ts",
     "test": "vitest run"

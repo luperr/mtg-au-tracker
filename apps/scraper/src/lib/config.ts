@@ -178,6 +178,19 @@ export const MTGMATE_FULL_SCAN_DAYS = positiveIntEnv("MTGMATE_FULL_SCAN_DAYS", 7
 
 export const CARDTASTIC_BASE_URL = "https://www.cardtastic.com.au";
 
+// ── Grand J Games ────────────────────────────────────────────────────────────
+
+export const GRANDJ_BASE_URL = "https://grandjgames.com";
+
+/** The largest size in the store's own per-page menu. Fewer requests than its default of 40. */
+export const GRANDJ_PAGE_SIZE = 100;
+
+/** BigCommerce lists at most 10,000 products per category view. */
+export const GRANDJ_MAX_PAGES = 10_000 / GRANDJ_PAGE_SIZE;
+
+/** Failed pages before a run is abandoned — about 2% of a ~700-page run. */
+export const GRANDJ_MAX_FAILED_PAGES = 14;
+
 // ── CrystalCommerce ──────────────────────────────────────────────────────────
 
 /** CrystalCommerce drops connections under sustained load — retry before skipping a page. */

@@ -314,6 +314,22 @@ the product page defaults to Foil, and the foil price is only reachable by a Web
 postback per product. Alternate arts are separate same-named products in the same set and
 match by name + set.
 
+### `apps/scraper/src/stores/grandjgames.ts`
+Grand J Games — a BigCommerce store, registered by hand in `run-all.ts` like MTG Mate. HTML
+category pages, 100 products each (`limit=100`, from the store's own per-page menu), sequential.
+Titles carry set, collector number, finish and treatment (`[DFT-0387](R) Afterburner Expert (Extended Art) (Foil)`, plus older shapes).
+- **A category listing stops at 10,000 products** (page 100) and then returns empty 200s. The
+  singles category is larger, so the scrape is the union of six sort orders (each its own 10,000
+  window) plus the per-set subcategories, deduped on product id. Coverage is incomplete; check
+  `new_products` and `hit_cap` in the per-window log. Dev run 2026-12-02, at 40 per page (100 per
+  page should take ~700 requests): 1,732 pages, 43 min, 34,086 listings, 99.9% matched, 20,502 in
+  stock, from 37,247 products seen. For scale, the sitemap lists ~50,700 slugs starting `MTG` (tokens and art cards included, The List not).
+- **Off limits:** `/search.php` and faceted URLs (`_bc_fsnf=1`), both disallowed by robots.txt,
+  and the storefront GraphQL token in the page, which was issued to the store's own widget.
+- `browserFallback = false`: a 403 stops the run and keeps yesterday's prices.
+- Promos whose title doesn't name a set are skipped, as are Japanese-art STA/SOA cards.
+- Postage ($6.50) is an estimate.
+
 ### `apps/scraper/src/scryfall/bulk-import.ts`
 Downloads Scryfall's "default_cards" bulk data (~300MB JSON), transforms all cards, batch-upserts into `cards` and `printings`. Safe to rerun.
 

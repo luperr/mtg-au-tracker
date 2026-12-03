@@ -241,6 +241,12 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "cardtastic", name: "Cardtastic", baseUrl: "https://www.cardtastic.com.au", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 11.0,
   },
+  {
+    // Bespoke BigCommerce scraper (grandjgames.ts), registered in run-all.ts.
+    // $6.50 is an estimate — their shipping page names no rate (Dec 2026).
+    id: "grand_j_games", name: "Grand J Games", baseUrl: "https://grandjgames.com", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.50,
+  },
   { id: "mtg_singles_aus", name: "MTG Singles Australia", baseUrl: "https://www.mtgsinglesaustralia.com.au", scraperEnabled: false, logoUrl: null, flatShippingAud: null },
   { id: "dragons_beard", name: "The Dragon's Beard", baseUrl: "https://thedragonsbeard.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: 6.00, shopify: { collectionHandle: "mtg-singles" } },
   {

@@ -102,6 +102,8 @@ export abstract class BaseScraper implements StoreScraper {
   private readonly rateLimitMs = 500;
   // Once a plain fetch() hits a bot challenge, remember it for the rest of this
   // run so we don't keep re-discovering the same block on every subsequent call.
+  /** false: a challenge or 403 is a refusal — throw instead of retrying in Chromium. */
+  protected readonly browserFallback: boolean = true;
   private useBrowserForJson = false;
   private useBrowserForHtml = false;
 
@@ -225,7 +227,7 @@ export abstract class BaseScraper implements StoreScraper {
         this.lastRequestAt = Date.now();
         return result;
       } catch (err) {
-        if (!(err instanceof ChallengeDetectedError)) throw err;
+        if (!(err instanceof ChallengeDetectedError) || !this.browserFallback) throw err;
         log.warn({ url }, "Plain fetch hit a bot challenge — switching to browser fetch for this store");
         this.useBrowserForJson = true;
       }
@@ -245,7 +247,7 @@ export abstract class BaseScraper implements StoreScraper {
         this.lastRequestAt = Date.now();
         return html;
       } catch (err) {
-        if (!(err instanceof ChallengeDetectedError)) throw err;
+        if (!(err instanceof ChallengeDetectedError) || !this.browserFallback) throw err;
         log.warn({ url }, "Plain fetch hit a bot challenge — switching to browser fetch for this store");
         this.useBrowserForHtml = true;
       }

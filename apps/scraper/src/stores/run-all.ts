@@ -26,6 +26,7 @@ import { todayISO, matchRate, mapWithConcurrency } from "../lib/utils.js";
 import { CardMatcher } from "../matching/card-matcher.js";
 import { MtgMateScraper } from "./mtgmate.js";
 import { CardtasticScraper } from "./cardtastic.js";
+import { GrandJGamesScraper } from "./grandjgames.js";
 import { ShopifyScraper } from "./shopify.js";
 import { CrystalCommerceScraper } from "./crystalcommerce.js";
 import { shopifyStores, crystalCommerceStores } from "./stores.config.js";
@@ -44,6 +45,7 @@ const log = logger.child({ component: "run-all" });
 export const SCRAPERS: Record<string, () => BaseScraper> = {
   mtg_mate: () => new MtgMateScraper(),
   cardtastic: () => new CardtasticScraper(),
+  grand_j_games: () => new GrandJGamesScraper(),
   ...Object.fromEntries(
     shopifyStores().map((config) => [config.id, () => new ShopifyScraper(config)])
   ),
