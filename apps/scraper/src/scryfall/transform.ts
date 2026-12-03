@@ -27,6 +27,7 @@ export interface ScryfallCard {
   set_name: string;
   released_at: string;           // ISO date string e.g. "2022-09-09"
   collector_number: string;
+  flavor_name?: string;          // the printed name on a reskin; absent for a normal printing
   rarity: string;
   finishes: string[];            // e.g. ["nonfoil", "foil"]
   border_color?: string;         // "black" | "white" | "borderless" | "silver" | "gold"
@@ -62,10 +63,12 @@ export interface CardRow {
 export interface PrintingRow {
   id: string;           // scryfall card id (+ "_foil" suffix for foil variants)
   cardId: string;       // FK to CardRow.id (oracle_id)
+  language: string;
   setCode: string;
   setName: string;
   releasedAt: string;   // ISO date string "YYYY-MM-DD" — when the set was released
   collectorNumber: string;
+  flavorName: string | null;    // printed name on a reskin; null for a normal printing
   rarity: string;
   isFoil: boolean;
   finish: "nonfoil" | "foil" | "etched";
@@ -99,8 +102,7 @@ export function shouldImport(card: ScryfallCard): boolean {
   // Skip digital-only cards (Arena/MTGO exclusives with no paper version)
   if (card.digital) return false;
 
-  // Skip non-English cards — we only want one copy of each printing
-  if (card.lang !== "en") return false;
+  // Language belongs to the printing. Keep localized paper printings.
 
   // Skip tokens, emblems, art cards, etc.
   if (SKIP_LAYOUTS.has(card.layout)) return false;
@@ -189,10 +191,12 @@ export function transform(card: ScryfallCard): {
     printingRows.push({
       id: printingId,
       cardId: card.oracle_id!,
+      language: card.lang,
       setCode: card.set,
       setName: card.set_name,
       releasedAt: card.released_at,
       collectorNumber: card.collector_number,
+      flavorName: card.flavor_name?.trim() || null,
       rarity: card.rarity,
       isFoil,
       finish,
