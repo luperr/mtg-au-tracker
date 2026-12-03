@@ -32,7 +32,7 @@ function Flags({ item, planned }: { item: WantListItem; planned: PlannedFlags })
  */
 function CardRow({ item, planned }: { item: WantListItem; planned?: PlannedFlags }) {
   const { updateItem, removeItem } = useWantList();
-  const hover = useCardHover()(item.imageUri);
+  const hover = useCardHover()(item.imageUri, item.isFoil);
   const qty = itemQty(item);
   const badge = variantBadgeWithFoil(item);
 
@@ -43,7 +43,7 @@ function CardRow({ item, planned }: { item: WantListItem; planned?: PlannedFlags
 
   return (
     <li className="flex gap-3 border-b border-subtle/60 px-3 py-2.5 last:border-0">
-      <span className="shrink-0" {...hover}><CardThumb uri={item.imageUri} className="w-9 object-cover" /></span>
+      <span className="shrink-0" {...hover}><CardThumb uri={item.imageUri} foil={item.isFoil} className="w-9" /></span>
 
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">

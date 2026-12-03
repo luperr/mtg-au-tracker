@@ -24,21 +24,21 @@ function computePopupPos(rect: DOMRect, popupW: number, popupH: number): { top: 
 
 type HoverProps = { onMouseEnter?: (e: MouseEvent<HTMLElement>) => void; onMouseLeave?: () => void };
 
-const CardHoverContext = createContext<{ hover: (uri: string | null) => HoverProps; hide: () => void }>({
+const CardHoverContext = createContext<{ hover: (uri: string | null, foil?: boolean) => HoverProps; hide: () => void }>({
   hover: () => ({}),
   hide: () => {},
 });
 
 /**
  * One card-image popup for the whole want list, shown on card names and thumbnails.
- * Spread `useCardHover()(imageUri)` onto anything that should preview a card.
+ * Spread `useCardHover()(imageUri, isFoil)` onto anything that should preview a card.
  */
 export function CardPreviewProvider({ children }: { children: ReactNode }) {
-  const [preview, setPreview] = useState<{ uri: string; top: number; left: number } | null>(null);
+  const [preview, setPreview] = useState<{ uri: string; foil: boolean; top: number; left: number } | null>(null);
 
-  const hover = useCallback((uri: string | null): HoverProps => uri
+  const hover = useCallback((uri: string | null, foil = false): HoverProps => uri
     ? {
-        onMouseEnter: (e) => setPreview({ uri, ...computePopupPos(e.currentTarget.getBoundingClientRect(), WIDTH, HEIGHT) }),
+        onMouseEnter: (e) => setPreview({ uri, foil, ...computePopupPos(e.currentTarget.getBoundingClientRect(), WIDTH, HEIGHT) }),
         onMouseLeave: () => setPreview(null),
       }
     : {}, []);
@@ -51,6 +51,7 @@ export function CardPreviewProvider({ children }: { children: ReactNode }) {
       {preview && (
         <CardImage
           uri={preview.uri}
+          foil={preview.foil}
           alt=""
           width={WIDTH}
           className="fixed z-50 pointer-events-none rounded-xl shadow-2xl shadow-black/80 border border-subtle"

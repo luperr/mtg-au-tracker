@@ -498,6 +498,11 @@ and every image hits the home server. Hotlinked, a search tile was an 80–160KB
   in one bucket and break images site-wide.
 - A URL that isn't on `cards.scryfall.io` (e.g. `errors.scryfall.com/soon.jpg`) renders
   `unoptimized` rather than failing. Thumbnails resize from Scryfall's `small` rendition.
+- **Foil is marked by `CardImage` itself.** Pass `foil={printing.isFoil}` (true for etched too)
+  and it lays the `.foil-sheen` over the art, so every surface — search tiles, the card page,
+  want-list thumbnails and its hover preview — marks foils the same way. Name the finish with the
+  surface's own badge (`variantBadgeWithFoil()`), not on the art. The art always sits in a
+  `.card-art` box that takes the caller's `className`/`style`; the `<img>` fills it.
 - Give `sizes` for art that scales with the layout (tiles), or a fixed `width` in CSS px
   (thumbnails, the card page, popups) so only the 1x/2x files are listed. Use `priority` only for
   what's on screen at load: the first results row and the card page's *initial* image.
@@ -604,7 +609,10 @@ the bot can't commit there afterwards. The entry is rebuilt from the base branch
 push, so rewording a flag replaces it rather than adding a second. Pull before pushing again
 after the bot commits. That bot commit is made with `GITHUB_TOKEN`, so it triggers no
 workflows — CI's last result is for the commit before it. Editing `entries.json` directly in
-the PR also satisfies the check. Two open PRs with entries will conflict on `entries.json`;
+the PR also satisfies the check. **Fork PRs** get a read-only token, so the bot can't commit
+there: the check passes if the fork's `entries.json` already carries the entry, and otherwise
+fails naming the entry to add. Keep the trigger `pull_request` — `pull_request_target` would
+hand fork code a write token. Two open PRs with entries will conflict on `entries.json`;
 the second to merge needs a rebase and the check re-run. Write entries for users, not
 developers — new stores, features they'll see, fixes to things they'd have noticed.
 
