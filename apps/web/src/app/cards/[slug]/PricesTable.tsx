@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useRef } from "react";
+import React, { useState, useMemo, useEffect, useRef, type ReactNode } from "react";
 import type { PrintingWithPrices } from "@/lib/db";
 import { useWantList, toWantListItem, wantListItemId } from "@/app/WantListContext";
 import { fmtAUD, fmtPostage } from "@/lib/utils";
@@ -10,7 +10,6 @@ import { SetSymbol } from "@/app/SetSymbol";
 import { BuyLink } from "@/app/BuyLink";
 import { AffiliateDisclosure } from "@/app/AffiliateDisclosure";
 import { getVariantTags, variantBadge, VARIANT_LABELS, VARIANT_ORDER, type VariantTag } from "@/lib/variant-utils";
-import { selectPrintings } from "@/lib/printing-selection";
 
 type SortBy = "price_asc" | "price_desc" | "total_asc" | "total_desc" | "newest" | "oldest";
 
@@ -97,19 +96,16 @@ function WantListButton({
 
 export function PricesTable({
   printings,
-  defaultPrinting,
   onHoverPrinting,
-  selectedPrintingId,
-  onClearPrinting,
+  scopeChip,
   cardId,
   cardSlug,
   cardName,
 }: {
   printings: PrintingWithPrices[];
-  defaultPrinting: PrintingWithPrices | null;
   onHoverPrinting: (printing: PrintingWithPrices | null) => void;
-  selectedPrintingId: string | null;
-  onClearPrinting: () => void;
+  /** Shown first in the filter bar: the chip for a page scoped to one printing. */
+  scopeChip?: ReactNode;
   cardId: string;
   cardSlug: string;
   cardName: string;
@@ -164,7 +160,6 @@ export function PricesTable({
   }, [printings]);
 
   function toggleVariant(tag: VariantTag) {
-    onClearPrinting();
     setPage(0);
     setSelectedVariants((prev) => {
       const next = new Set(prev);
@@ -184,7 +179,7 @@ export function PricesTable({
 
   const rows = useMemo<Row[]>(() => {
     const flat: Row[] = [];
-    for (const printing of selectPrintings(printings, selectedPrintingId)) {
+    for (const printing of printings) {
       if (selectedVariants.size > 0) {
         const tags = getVariantTags(printing);
         if (![...selectedVariants].some((v) => tags.has(v))) continue;
@@ -217,22 +212,20 @@ export function PricesTable({
         case "oldest":       return String(a.printing.releasedAt ?? "").localeCompare(String(b.printing.releasedAt ?? ""));
       }
     });
-  }, [printings, selectedPrintingId, inStockOnly, selectedVariants, selectedStores, selectedSets, sortBy]);
+  }, [printings, inStockOnly, selectedVariants, selectedStores, selectedSets, sortBy]);
 
   // When filters change, update the displayed image to the first visible printing
-  // (or the selected/default printing when no rows match). Depends on filter state so
+  // (null — the parent's default — when no rows match). Depends on filter state directly so
   // it fires even when rows stays empty across two different filter combinations.
   useEffect(() => {
-    const first = rows[0];
-    onHoverPrinting(first?.printing ?? printings.find((p) => p.id === selectedPrintingId) ?? defaultPrinting);
+    onHoverPrinting(rows[0]?.printing ?? null);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedPrintingId, inStockOnly, sortBy, selectedVariants, selectedStores, selectedSets]);
+  }, [inStockOnly, sortBy, selectedVariants, selectedStores, selectedSets]);
 
   const filtersNonDefault =
-    selectedPrintingId !== null || !inStockOnly || selectedVariants.size > 0 || selectedStores.size > 0 || selectedSets.size > 0;
+    !inStockOnly || selectedVariants.size > 0 || selectedStores.size > 0 || selectedSets.size > 0;
 
   const clearFilters = () => {
-    onClearPrinting();
     setInStockOnly(true);
     setSelectedVariants(new Set());
     setSelectedStores(new Set());
@@ -242,7 +235,6 @@ export function PricesTable({
 
   const totalPages = Math.ceil(rows.length / PAGE_SIZE);
   const pageRows = rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
-  const selectedPrinting = printings.find((p) => p.id === selectedPrintingId);
 
   // Build variant chip label
   const variantChipLabel =
@@ -256,24 +248,14 @@ export function PricesTable({
     <div>
       {/* ── Filter bar — always visible, horizontally scrollable ── */}
       <div className="flex items-center gap-2 mb-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {scopeChip}
+
         {/* In Stock toggle */}
         <button onClick={() => { setInStockOnly(!inStockOnly); setPage(0); }} className={pillClass(inStockOnly)}>
           In stock
         </button>
 
         {/* Variant filter */}
-        {selectedPrinting && (
-          <button
-            onClick={() => { onClearPrinting(); setPage(0); }}
-            className={`${pillClass(true)} shrink-0`}
-            aria-label="Show all printings"
-            title="Show all printings"
-            data-selected-printing={selectedPrinting.id}
-          >
-            {selectedPrinting.setName} #{selectedPrinting.collectorNumber}
-            {` · ${variantBadge(selectedPrinting) ?? (selectedPrinting.finish === "nonfoil" ? "Standard" : selectedPrinting.finish === "etched" ? "Etched foil" : "Foil")}`} ×
-          </button>
-        )}
         {availableVariants.length > 1 && (
           <Dropdown label={variantChipLabel} active={selectedVariants.size > 0} align="left" rounded>
             <div className="py-1 max-h-48 overflow-y-auto">
@@ -316,7 +298,7 @@ export function PricesTable({
           >
             <div className="py-1 max-h-48 overflow-y-auto">
               {allSets.map((set) => (
-                <OptionItem key={set} type="check" label={set} checked={selectedSets.has(set)} onClick={() => { onClearPrinting(); toggleInSet(setSelectedSets, set); }} />
+                <OptionItem key={set} type="check" label={set} checked={selectedSets.has(set)} onClick={() => toggleInSet(setSelectedSets, set)} />
               ))}
             </div>
           </Dropdown>

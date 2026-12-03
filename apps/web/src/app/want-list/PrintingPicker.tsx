@@ -172,7 +172,7 @@ export function PrintingPicker({ item }: { item: WantListItem }) {
                       onClick={() => pick(p)}
                       className={`flex w-full items-center gap-3 px-4 py-2 text-left active:bg-muted ${current ? "bg-accent/10" : ""}`}
                     >
-                      <CardThumb uri={p.imageUri} className="w-10 shrink-0" />
+                      <CardThumb uri={p.imageUri} foil={p.isFoil} className="w-10 shrink-0" />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1 text-sm text-cream">
                           <SetSymbol setCode={p.setCode} setName={p.setName} rarity={p.rarity} />
@@ -208,7 +208,7 @@ export function PrintingPicker({ item }: { item: WantListItem }) {
                     role="option"
                     aria-selected={current}
                     onClick={() => pick(p)}
-                    {...hover(p.imageUri)}
+                    {...hover(p.imageUri, p.isFoil)}
                     className={`flex w-full items-center gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-muted ${
                       current ? "bg-accent/10 text-cream" : "text-cream-dim"
                     }`}
