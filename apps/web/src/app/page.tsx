@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { parseSearchParams, FILTERS_COOKIE, LAST_QUERY_COOKIE, SIDEBAR_COOKIE, VIEW_COOKIE } from "@/lib/search-v2/params";
 import { searchListings } from "@/lib/search-v2/query";
 import { SearchV2 } from "./search-v2/SearchV2";
-import { LandingNotices } from "./LandingNotices";
+import { LandingStats } from "./LandingStats";
 import { LandingSearchForm } from "./LandingSearchForm";
 
 // Next.js route segment config — must be a static literal, not an imported variable
@@ -56,7 +56,7 @@ export default async function HomePage({
         </p>
         <div className="w-full max-w-lg">
           <LandingSearchForm />
-          <LandingNotices />
+          <LandingStats />
         </div>
       </div>
     );
