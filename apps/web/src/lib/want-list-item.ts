@@ -83,3 +83,9 @@ export function toWantListItem(
     ...(want.qty !== undefined ? { qty: want.qty } : {}),
   };
 }
+
+/** Saved intent follows the card/printing, even when its cheapest store changes. */
+export function findWantedItem(items: WantListItem[], cardId: string, printingId?: string | null): WantListItem | undefined {
+  return items.find((item) => item.cardId === cardId &&
+    (!printingId || item.printingMode !== "exact" || item.printingId === printingId));
+}

@@ -11,7 +11,7 @@ import { fmtAUD, plural } from "@/lib/utils";
 import { track } from "@/lib/analytics";
 import { variantBadgeWithFoil } from "@/lib/variant-utils";
 import type { StoreListing } from "@/lib/store-listing";
-import { useCardHover, useHideCardPreview } from "./CardPreview";
+import { useCardHover, useHideCardPreview } from "@/app/CardPreview";
 
 type StorePrinting = StoreListing & { collectorNumber: string };
 
