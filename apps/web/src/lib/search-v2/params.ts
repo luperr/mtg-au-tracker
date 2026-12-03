@@ -18,7 +18,7 @@ export const SEARCH_SORTS = ["price_asc", "price_desc", "name", "set"] as const;
 export type SearchSort = (typeof SEARCH_SORTS)[number];
 export const DEFAULT_SORT: SearchSort = "price_asc";
 
-export const FACET_KEYS = ["store", "set", "condition", "finish", "treatment"] as const;
+export const FACET_KEYS = ["store", "set", "condition", "finish", "treatment", "language"] as const;
 export type FacetKey = (typeof FACET_KEYS)[number];
 
 export type SearchFilters = Record<FacetKey, string[]>;
@@ -27,6 +27,7 @@ export type SearchFilters = Record<FacetKey, string[]>;
 export type PriceRange = { min: number | null; max: number | null };
 
 export type SearchState = {
+  stock?: "in" | "out" | "all";
   q: string;
   view: SearchView;
   sort: SearchSort;
@@ -82,7 +83,7 @@ export const LAST_QUERY_COOKIE = "search_last_q";
  * searched, so carried into a different name it would mostly empty the results.
  */
 const STICKY_KEYS: FacetKey[] = ["store", "condition", "finish", "treatment"];
-const FILTER_PARAMS = [...FACET_KEYS, "min", "max"];
+const FILTER_PARAMS = [...FACET_KEYS, "min", "max", "stock"];
 
 type RawParams = Record<string, string | string[] | undefined>;
 
@@ -126,6 +127,7 @@ export function parseSearchParams(params: RawParams, fallbackView?: string, fall
   if (min !== null && max !== null && min > max) [min, max] = [max, min];
 
   return {
+    stock: oneOf(["in", "out", "all"] as const, first(params.stock)) ?? "in",
     q: first(params.q)?.trim() ?? "",
     view: oneOf(SEARCH_VIEWS, first(params.view)) ?? oneOf(SEARCH_VIEWS, fallbackView) ?? DEFAULT_VIEW,
     sort: oneOf(SEARCH_SORTS, first(params.sort)) ?? DEFAULT_SORT,
@@ -138,6 +140,7 @@ export function parseSearchParams(params: RawParams, fallbackView?: string, fall
 /** Inverse of parseSearchParams — omits defaults so URLs stay short and canonical. */
 /** Writes `keys`' filter values and the price range — the URL and FILTERS_COOKIE share this. */
 function appendFilters(params: URLSearchParams, state: SearchState, keys: readonly FacetKey[]): void {
+  if (state.stock && state.stock !== "in") params.set("stock", state.stock);
   for (const key of keys) if (state.filters[key].length) params.set(key, state.filters[key].join(","));
   if (state.price.min !== null) params.set("min", String(state.price.min));
   if (state.price.max !== null) params.set("max", String(state.price.max));
@@ -169,7 +172,7 @@ export function toggleFilter(state: SearchState, key: FacetKey, value: string): 
  * search, so Clear has to stay reachable.
  */
 export function activeFilterCount(state: SearchState): number {
-  return FACET_KEYS.reduce((n, key) => n + state.filters[key].length, 0) + (hasPrice(state) ? 1 : 0);
+  return (state.stock && state.stock !== "in" ? 1 : 0) + FACET_KEYS.reduce((n, key) => n + state.filters[key].length, 0) + (hasPrice(state) ? 1 : 0);
 }
 
 /** The carry-over part of the state, for FILTERS_COOKIE. Already cookie-safe: URLSearchParams escapes `,` `;` and spaces. */
@@ -182,7 +185,7 @@ export function stickyFilters(state: SearchState): string {
 export function clearFilters(state: SearchState): SearchState {
   const filters = {} as SearchFilters;
   for (const key of FACET_KEYS) filters[key] = [];
-  return { ...state, page: 1, filters, price: { min: null, max: null } };
+  return { ...state, stock: "in", page: 1, filters, price: { min: null, max: null } };
 }
 
 export function setPrice(state: SearchState, price: PriceRange): SearchState {
@@ -225,9 +228,11 @@ export const FACET_TITLES: Record<FacetKey, string> = {
   condition: "Condition",
   finish: "Finish",
   treatment: "Treatment",
+  language: "Language",
 };
 
 const VALUE_LABELS: Partial<Record<FacetKey, Record<string, string>>> = {
+  language: { en: "English", nonenglish: "Non-English" },
   finish: { nonfoil: "Non-foil", foil: "Foil", etched: "Etched" },
   treatment: {
     serialized: "Serialized", borderless: "Borderless", showcase: "Showcase",
