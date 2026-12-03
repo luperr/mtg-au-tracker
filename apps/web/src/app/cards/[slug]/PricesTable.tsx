@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useRef } from "react";
+import React, { useState, useMemo, useEffect, useRef, type ReactNode } from "react";
 import type { PrintingWithPrices } from "@/lib/db";
 import { useWantList, toWantListItem, wantListItemId } from "@/app/WantListContext";
 import { fmtAUD, fmtPostage } from "@/lib/utils";
@@ -96,15 +96,16 @@ function WantListButton({
 
 export function PricesTable({
   printings,
-  defaultImage,
-  onHoverImage,
+  onHoverPrinting,
+  scopeChip,
   cardId,
   cardSlug,
   cardName,
 }: {
   printings: PrintingWithPrices[];
-  defaultImage: string | null;
-  onHoverImage: (uri: string | null, uriBack?: string | null) => void;
+  onHoverPrinting: (printing: PrintingWithPrices | null) => void;
+  /** Shown first in the filter bar: the chip for a page scoped to one printing. */
+  scopeChip?: ReactNode;
   cardId: string;
   cardSlug: string;
   cardName: string;
@@ -119,10 +120,10 @@ export function PricesTable({
 
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  function handleMouseEnter(uri: string | null, uriBack: string | null | undefined) {
+  function handleMouseEnter(printing: PrintingWithPrices) {
     if (hoverTimer.current) clearTimeout(hoverTimer.current);
     hoverTimer.current = setTimeout(() => {
-      onHoverImage(uri, uriBack ?? null);
+      onHoverPrinting(printing);
     }, 500);
   }
 
@@ -214,14 +215,10 @@ export function PricesTable({
   }, [printings, inStockOnly, selectedVariants, selectedStores, selectedSets, sortBy]);
 
   // When filters change, update the displayed image to the first visible printing
-  // (or defaultImage when no rows match). Depends on the filter state directly so
+  // (null — the parent's default — when no rows match). Depends on filter state directly so
   // it fires even when rows stays empty across two different filter combinations.
   useEffect(() => {
-    const first = rows[0];
-    onHoverImage(
-      first?.printing.imageUri ?? defaultImage,
-      first?.printing.imageUriBack ?? null,
-    );
+    onHoverPrinting(rows[0]?.printing ?? null);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inStockOnly, sortBy, selectedVariants, selectedStores, selectedSets]);
 
@@ -251,6 +248,8 @@ export function PricesTable({
     <div>
       {/* ── Filter bar — always visible, horizontally scrollable ── */}
       <div className="flex items-center gap-2 mb-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {scopeChip}
+
         {/* In Stock toggle */}
         <button onClick={() => { setInStockOnly(!inStockOnly); setPage(0); }} className={pillClass(inStockOnly)}>
           In stock
@@ -346,7 +345,7 @@ export function PricesTable({
                   <div
                     key={`m-${row.printing.id}-${row.storeName}-${i}`}
                     className="px-3 py-2.5 flex flex-col gap-1 hover:bg-muted transition-colors"
-                    onMouseEnter={() => handleMouseEnter(row.printing.imageUri, row.printing.imageUriBack)}
+                    onMouseEnter={() => handleMouseEnter(row.printing)}
                     onMouseLeave={handleMouseLeave}
                   >
                     {/* Line 1: Store + Price */}
@@ -429,7 +428,7 @@ export function PricesTable({
                       <tr
                         key={`d-${row.printing.id}-${row.storeName}-${i}`}
                         className="border-b border-subtle/60 last:border-0 hover:bg-muted transition-colors cursor-default"
-                        onMouseEnter={() => handleMouseEnter(row.printing.imageUri, row.printing.imageUriBack)}
+                        onMouseEnter={() => handleMouseEnter(row.printing)}
                         onMouseLeave={handleMouseLeave}
                       >
                         <td className="px-4 py-2.5">

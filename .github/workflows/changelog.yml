@@ -28,15 +28,24 @@ jobs:
     permissions:
       contents: write
     steps:
+      # The head repo, not this one: a fork PR's branch exists only in the fork. Safe because the
+      # trigger is pull_request, not pull_request_target — a fork's run gets a read-only token and
+      # no secrets. Don't change the trigger to make the push below work for forks.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
           ref: ${{ github.event.pull_request.head.ref }}
 
       - env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE_REPO: ${{ github.repository }}
+          FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
-          base=$(git merge-base "origin/$BASE_REF" HEAD)
+          # The base branch from this repo: in a fork's checkout, origin is the fork, whose main
+          # can be stale or missing.
+          git fetch --quiet "https://github.com/$BASE_REPO" "$BASE_REF"
+          base=$(git merge-base FETCH_HEAD HEAD)
           msgs=$(git log --format=%B "$base..HEAD")
           text=$(sed -nE "$FLAG" <<< "$msgs" | paste -sd' ')
 
@@ -51,6 +60,11 @@ jobs:
             # Same text already committed (possibly on an earlier date) — leave it alone.
             if git show "HEAD:$ENTRIES_PATH" | jq -e --arg text "$text" '.[0].text == $text' > /dev/null; then
               echo "Entry already on branch."; exit 0
+            fi
+            # A fork's token is read-only, so the bot can't commit the entry there.
+            if [ "$FORK" = true ]; then
+              echo "::error::This PR is from a fork, which the bot can't push to. Add this entry to the top of $ENTRIES_PATH: $(jq -c '.[0]' "$ENTRIES_PATH")"
+              exit 1
             fi
 
             git config user.name "github-actions[bot]"

@@ -28,14 +28,10 @@ export function cardImageProps(uri: string, rendition: "normal" | "small" = "nor
 }
 
 /**
- * The image a card page opens on: the first non-foil printing with art, else any with art.
+ * The printing a card page opens on: the first non-foil printing with art, else any with art.
  * Pass printings already in page order (cheapest in stock first). Shared by the page's image
  * and its JSON-LD, so search results show the art the page leads with.
  */
-export function defaultPrintingImage(printings: { imageUri: string | null; isFoil: boolean }[]): string | null {
-  return (
-    printings.find((p) => p.imageUri && !p.isFoil)?.imageUri ??
-    printings.find((p) => p.imageUri)?.imageUri ??
-    null
-  );
+export function defaultPrinting<T extends { imageUri: string | null; isFoil: boolean }>(printings: T[]): T | null {
+  return printings.find((p) => p.imageUri && !p.isFoil) ?? printings.find((p) => p.imageUri) ?? null;
 }

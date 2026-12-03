@@ -9,7 +9,7 @@ import { CardDetailView } from "./CardDetailView";
 import { PriceChartSection, PriceChartSkeleton } from "./PriceChartSection";
 import { CardBreadcrumb } from "@/app/CardBreadcrumb";
 import { Breadcrumb } from "@/app/Breadcrumb";
-import { defaultPrintingImage } from "@/lib/card-image";
+import { defaultPrinting } from "@/lib/card-image";
 import { SITE_URL } from "@/lib/config";
 
 function sortPrintings(printings: PrintingWithPrices[]): PrintingWithPrices[] {
@@ -108,7 +108,7 @@ export default async function CardPage({
   // Scryfall's own URL, not our proxy: robots.txt disallows /api/, and Googlebot fetching
   // the 488px original direct is as fast as it gets. The page's no-hotlinking rule is about
   // what viewers download, which this isn't.
-  const image = defaultPrintingImage(printings);
+  const image = defaultPrinting(printings)?.imageUri ?? null;
   const url = cardUrl(card!);
 
   // Only when something is in stock: a Product with no offers, review or rating is invalid,

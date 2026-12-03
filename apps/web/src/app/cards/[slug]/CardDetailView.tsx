@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useLayoutEffect, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import type { CardRow, PrintingWithPrices } from "@/lib/db";
 import { PricesTable } from "./PricesTable";
@@ -9,12 +10,27 @@ import { TrendBadge } from "@/app/TrendBadge";
 import { fmtAUD } from "@/lib/utils";
 import { MTG_CARD_ASPECT_RATIO } from "@/lib/config";
 import { CardImage } from "@/app/CardImage";
-import { defaultPrintingImage } from "@/lib/card-image";
+import { pillClass } from "@/app/Dropdown";
+import { variantBadgeWithFoil, VARIANT_LABELS } from "@/lib/variant-utils";
+import { defaultPrinting as pickDefaultPrinting } from "@/lib/card-image";
 
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/**
+ * Reports `?printing=` (set by printing/listing search tiles). Read on the client rather than
+ * from the page's searchParams, which would opt every card page out of ISR. Its own Suspense
+ * boundary keeps the CSR bailout to this null render, not the page. A layout effect, so a
+ * client-side navigation never paints the unscoped page first.
+ */
+function PrintingParam({ onChange }: { onChange: (printingId: string | null) => void }) {
+  const printingId = useSearchParams().get("printing");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => onChange(printingId), [printingId]);
+  return null;
 }
 
 export function CardDetailView({
@@ -33,33 +49,44 @@ export function CardDetailView({
   chart: ReactNode;
   audPerUsd: number;
 }) {
-  const defaultImage = defaultPrintingImage(printings);
-
-  const defaultImageBack =
-    printings.find((p) => p.imageUriBack && !p.isFoil)?.imageUriBack ??
-    printings.find((p) => p.imageUriBack)?.imageUriBack ??
-    null;
-
-  const [displayImage, setDisplayImage] = useState<string | null>(defaultImage);
-  const [displayImageBack, setDisplayImageBack] = useState<string | null>(defaultImageBack);
+  const defaultPrinting = pickDefaultPrinting(printings);
+  // The printing `?printing=` scopes the page to — table, snapshot and image. The URL is the
+  // only source: an id that isn't one of this card's printings (stale or edited link) is no scope.
+  const [scopedPrinting, setScopedPrinting] = useState<PrintingWithPrices | null>(null);
+  const scope = useMemo(() => (scopedPrinting ? [scopedPrinting] : printings), [scopedPrinting, printings]);
+  const [displayPrinting, setDisplayPrinting] = useState(defaultPrinting);
   const [flipped, setFlipped] = useState(false);
 
-  function handleHoverImage(uri: string | null, uriBack?: string | null) {
-    setDisplayImage(uri);
-    setDisplayImageBack(uriBack ?? null);
+  function handleHoverPrinting(printing: PrintingWithPrices | null) {
+    setDisplayPrinting(printing ?? scopedPrinting ?? defaultPrinting);
     setFlipped(false);
   }
 
-  const shownImage = flipped ? displayImageBack : displayImage;
+  function handlePrintingParam(printingId: string | null) {
+    const printing = printings.find((p) => p.id === printingId) ?? null;
+    if (printing === scopedPrinting) return;
+    setScopedPrinting(printing);
+    setDisplayPrinting(printing ?? defaultPrinting);
+    setFlipped(false);
+  }
+
+  /** Drops `?printing=`; PrintingParam sees the change and clears the scope. */
+  function clearScope() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("printing");
+    window.history.replaceState(null, "", url);
+  }
+
+  const shownImage = (flipped ? displayPrinting?.imageUriBack : displayPrinting?.imageUri) ?? null;
 
   const snapshot = useMemo(() => {
-    const inStockPrices = printings
+    const inStockPrices = scope
       .flatMap((p) => p.prices)
       .filter((p) => p.inStock)
       .map((p) => parseFloat(p.priceAud))
       .filter((n) => !isNaN(n));
     if (inStockPrices.length === 0) return null;
-    const usdPrices = printings
+    const usdPrices = scope
       .filter((p) => !p.isFoil && p.usdPrice)
       .map((p) => parseFloat(p.usdPrice!))
       .filter((n) => !isNaN(n));
@@ -69,11 +96,14 @@ export function CardDetailView({
       scrymarket: median(inStockPrices),
       usd: usdPrices.length > 0 ? Math.min(...usdPrices) : null,
     };
-  }, [printings]);
+  }, [scope]);
 
 
   return (
     <div className="lg:grid lg:grid-cols-[220px_1fr] lg:gap-8 lg:items-start">
+      <Suspense fallback={null}>
+        <PrintingParam onChange={handlePrintingParam} />
+      </Suspense>
 
       {/* Left: sticky card image */}
       <div className="lg:sticky lg:top-4 max-w-[200px] mx-auto lg:max-w-none mb-6 lg:mb-0">
@@ -82,12 +112,14 @@ export function CardDetailView({
             <CardImage
               key={shownImage}
               uri={shownImage}
+              foil={displayPrinting?.isFoil}
               alt={card.name}
-              // 200px on phones, the 220px column from lg up. Only the initial image is the LCP;
-              // hovering rows remounts this (key) and mustn't preload each printing at high priority.
+              // 200px on phones, the 220px column from lg up. Only the opening image (the scoped
+              // printing's, if any) is the LCP; hovering rows remounts this (key) and mustn't
+              // preload each printing at high priority.
               width={220}
-              priority={shownImage === defaultImage}
-              className="w-full rounded-xl object-cover shadow-2xl shadow-black/60 transition-opacity duration-150"
+              priority={shownImage === (scopedPrinting ?? defaultPrinting)?.imageUri}
+              className="w-full rounded-xl shadow-2xl shadow-black/60 transition-opacity duration-150"
             />
           ) : (
             <div
@@ -97,7 +129,7 @@ export function CardDetailView({
               No image
             </div>
           )}
-          {displayImageBack && (
+          {displayPrinting?.imageUriBack && (
             <button
               onClick={() => setFlipped((f) => !f)}
               title="Flip card"
@@ -162,9 +194,13 @@ export function CardDetailView({
           <p className="text-cream-dim/50">No printings found for this card.</p>
         ) : (
           <PricesTable
-            printings={printings}
-            defaultImage={defaultImage}
-            onHoverImage={handleHoverImage}
+            printings={scope}
+            onHoverPrinting={handleHoverPrinting}
+            scopeChip={scopedPrinting && (
+              <button onClick={clearScope} className={pillClass(true)} title="Show all printings">
+                {scopedPrinting.setName} #{scopedPrinting.collectorNumber} · {variantBadgeWithFoil(scopedPrinting) ?? VARIANT_LABELS.standard} ×
+              </button>
+            )}
             cardId={card.id}
             cardSlug={cardSlug}
             cardName={card.name}
