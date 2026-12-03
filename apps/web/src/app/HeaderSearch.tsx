@@ -2,6 +2,7 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState, useEffect } from "react";
+import { CardSearchInput } from "./CardSearchInput";
 import { SearchPendingBar, Spinner, useSearchSubmit } from "./useSearchSubmit";
 
 export function HeaderSearch() {
@@ -26,14 +27,16 @@ export function HeaderSearch() {
   }
 
   return (
-    <form onSubmit={handleSubmit} role="search" className="w-full max-w-sm">
+    <form action="/" method="GET" onSubmit={handleSubmit} role="search" className="w-full max-w-sm">
       <SearchPendingBar active={pending} />
       <div className="relative">
-        <input
+        <CardSearchInput
           type="text"
+          name="q"
           enterKeyHint="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onValueChange={setQuery}
+          onSelect={(name) => { setQuery(name); submit(name); }}
           aria-busy={pending}
           aria-label="Search cards"
           placeholder="Search cards…"

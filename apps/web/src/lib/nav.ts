@@ -14,6 +14,7 @@ export type NavLink = {
 /** Menu only — the header already covers these on desktop. */
 export const APP_PAGES: NavLink[] = [
   { href: "/", label: "Search" },
+  { href: "/sets", label: "Browse Sets" },
   { href: "/want-list", label: "Want list" },
 ];
 
