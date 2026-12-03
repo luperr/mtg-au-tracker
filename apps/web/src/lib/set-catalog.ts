@@ -198,26 +198,31 @@ export type SetCardOffer = {
   otherMin: string | null;
 };
 
-/** Prices across the checklist for sorting before pagination, in the selected store if applicable. */
-export async function getSetBestPrices(code: string, collectorNumbers: string[], storeId: string | null) {
-  if (!collectorNumbers.length) return new Map<string, number>();
-  const rows = await sql<{ collectorNumber: string; price: string }[]>`
-    SELECT p.collector_number AS "collectorNumber", MIN(l.price_aud::numeric) AS price
+export type SetCatalogueFinish = {
+  collectorNumber: string;
+  finish: "nonfoil" | "foil" | "etched";
+  price: string | null;
+};
+
+/** Cheap finish-level minima for sorting the complete catalogue before pagination. */
+export async function getSetCatalogueFinishes(code: string, collectorNumbers: string[], storeId: string | null) {
+  if (!collectorNumbers.length) return [];
+  return sql<SetCatalogueFinish[]>`
+    SELECT p.collector_number AS "collectorNumber", p.finish, MIN(l.price_aud::numeric)::text AS price
     FROM printings p
-    JOIN card_listings l ON (l.card_id, l.printing_id) = (p.card_id, p.id)
-    WHERE p.set_code = ${code} AND p.collector_number = ANY(${collectorNumbers}::text[])
+    LEFT JOIN card_listings l ON (l.card_id, l.printing_id) = (p.card_id, p.id)
       AND l.in_stock AND l.price_type = 'sell'
       ${storeId ? sql`AND l.store_id = ${storeId}` : sql``}
-    GROUP BY p.collector_number
+    WHERE p.set_code = ${code} AND p.collector_number = ANY(${collectorNumbers}::text[])
+    GROUP BY p.collector_number, p.finish
   `;
-  return new Map(rows.map(({ collectorNumber, price }) => [collectorNumber, Number(price)]));
 }
 
-/** Pick an in-stock offer for each visible collector number, plus a card link when none is stocked. */
+/** Pick the cheapest offer per collector number and finish, combining equivalent language versions. */
 export async function getSetCardOffers(code: string, collectorNumbers: string[], storeId: string | null): Promise<SetCardOffer[]> {
   if (!collectorNumbers.length) return [];
   return sql<SetCardOffer[]>`
-    SELECT DISTINCT ON (p.collector_number) p.collector_number AS "collectorNumber",
+    SELECT DISTINCT ON (p.collector_number, p.finish) p.collector_number AS "collectorNumber",
       c.id AS "cardId", c.slug, p.id AS "printingId", p.image_uri AS "imageUri", offer.store_id AS "storeId",
       s.name AS "storeName", offer.price_aud AS price, offer.url,
       p.rarity, p.is_foil AS "isFoil", p.finish, p.border_color AS "borderColor", p.frame_effects AS "frameEffects",
@@ -243,7 +248,7 @@ export async function getSetCardOffers(code: string, collectorNumbers: string[],
     ) offer ON TRUE
     LEFT JOIN stores s ON s.id = offer.store_id
     WHERE p.set_code = ${code} AND p.collector_number = ANY(${collectorNumbers}::text[])
-    ORDER BY p.collector_number, offer.price_aud::numeric NULLS LAST, (p.language = 'en') DESC,
+    ORDER BY p.collector_number, p.finish, offer.price_aud::numeric NULLS LAST, (p.language = 'en') DESC,
              (p.finish = 'nonfoil') DESC, p.id
   `;
 }

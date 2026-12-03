@@ -28,12 +28,13 @@ function compareOptional(a: number | undefined, b: number | undefined, direction
   return (a - b) * direction;
 }
 
-export function orderChecklist(
-  cards: SetCard[],
+export function orderChecklist<T extends SetCard>(
+  cards: T[],
   sort: ChecklistSort,
   direction: SortDirection,
   prices: ReadonlyMap<string, number>,
-): SetCard[] {
+  priceKey: (card: T) => string = (card) => card.collectorNumber,
+): T[] {
   if (sort === "collector") return direction === "asc" ? cards : [...cards].reverse();
   const sign = direction === "asc" ? 1 : -1;
   const colourKeys = sort === "colour"
@@ -61,7 +62,7 @@ export function orderChecklist(
         order = alphabetic.compare(a.typeLine, b.typeLine) * sign;
         break;
       case "price":
-        order = compareOptional(prices.get(a.collectorNumber), prices.get(b.collectorNumber), sign);
+        order = compareOptional(prices.get(priceKey(a)), prices.get(priceKey(b)), sign);
         break;
     }
     return order || alphabetic.compare(shownName(a), shownName(b)) || alphabetic.compare(a.collectorNumber, b.collectorNumber);
