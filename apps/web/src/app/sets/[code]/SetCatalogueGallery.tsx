@@ -10,6 +10,7 @@ import { CatalogueWishlistButton } from "./CatalogueWishlistButton";
 
 type GalleryEntry = {
   card: SetCard;
+  entryKey: string;
   /** The entry's shown name and, for a reskin, the oracle name beneath it. */
   names: CardNames;
   href: string;
@@ -27,10 +28,10 @@ export function SetCatalogueGallery({ entries, filtered, density, setName, setCo
 }) {
   return (
     <ul aria-label="Set catalogue gallery" className={`grid ${density.grid} gap-x-2 gap-y-4 sm:gap-x-3 sm:gap-y-6`}>
-      {entries.map(({ card, names, href, imageUri, price, storeName, otherStores, otherMin, wishlistItem }) => {
+      {entries.map(({ card, entryKey, names, href, imageUri, price, storeName, otherStores, otherMin, wishlistItem }) => {
         const badge = wishlistItem && variantBadgeWithFoil(wishlistItem);
         return (
-          <li key={card.collectorNumber} className="group flex min-w-0 flex-col rounded-lg border border-subtle bg-surface p-2 hover:border-accent-border">
+          <li key={entryKey} className="group flex min-w-0 flex-col rounded-lg border border-subtle bg-surface p-2 hover:border-accent-border">
             <a href={href} className="relative block overflow-hidden rounded-lg bg-muted focus-visible:outline-2 focus-visible:outline-accent">
               <CardImage uri={imageUri} alt={names.primary} foil={wishlistItem?.isFoil} sizes={density.sizes} className="block w-full" />
               {!imageUri && <span className="absolute inset-0 grid place-items-center px-1 text-center text-xs text-cream-dim">Artwork unavailable</span>}

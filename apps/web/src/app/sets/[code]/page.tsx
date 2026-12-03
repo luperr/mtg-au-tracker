@@ -9,8 +9,10 @@ import { CardPreviewProvider } from "@/app/CardPreview";
 import { ColorSymbols } from "@/app/ColorSymbols";
 import { SetSymbol } from "@/app/SetSymbol";
 import { EBAY_STORE_ID } from "@/lib/affiliate";
-import { getSetBestPrices, getSetCardOffers, getSetCatalog, getSetChecklist, getSetMarket } from "@/lib/set-catalog";
+import { getSetCatalogueFinishes, getSetCardOffers, getSetCatalog, getSetChecklist, getSetMarket } from "@/lib/set-catalog";
 import { coveragePercent, DEFAULT_GALLERY_DENSITY, filterCatalogue, GALLERY_DENSITIES, summarizeSetMarket, type GalleryDensity } from "@/lib/set-catalogue-view";
+import { catalogueEntryKey, expandCatalogueFinishes } from "@/lib/set-catalogue-entries";
+import { variantBadgeWithFoil, VARIANT_LABELS } from "@/lib/variant-utils";
 import { CHECKLIST_SORTS, orderChecklist, type ChecklistSort, type SortDirection } from "@/lib/set-checklist-sort";
 import { cardHref, fmtAUD, plural } from "@/lib/utils";
 import { cardNames } from "@/lib/card-names";
@@ -93,9 +95,6 @@ export default async function SetPage({
   const total = cards.length;
   const search = typeof query.q === "string" ? query.q.trim().slice(0, 120) : "";
   const matches = filterCatalogue(cards, search);
-  const lastPage = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
-  const requestedPage = Number(query.page);
-  const page = Number.isInteger(requestedPage) ? Math.max(1, Math.min(lastPage, requestedPage)) : 1;
   const sort = CHECKLIST_SORTS.find((option) => option.key === query.sort) ?? CHECKLIST_SORTS[0];
   const direction = query.direction === "desc" ? "desc" : "asc";
   const reverse = direction === "asc" ? "desc" : "asc";
@@ -111,17 +110,21 @@ export default async function SetPage({
   const visibleStores = fullOnly ? complete : stores;
   const selectedStore = visibleStores.find((store) => store.id === query.store);
   const storeId = selectedStore?.id ?? null;
-  const prices = sort.key === "price" && storeId
-    ? await getSetBestPrices(set.code, matches.map((card) => card.collectorNumber), storeId)
-    : new Map(Array.from(marketOffers, ([number, offer]) => [number, offer.price]));
-  const ordered = orderChecklist(matches, sort.key, direction, prices);
+  const finishes = await getSetCatalogueFinishes(set.code, matches.map((card) => card.collectorNumber), storeId);
+  const catalogueCards = expandCatalogueFinishes(matches, finishes);
+  const prices = new Map(catalogueCards.flatMap((card) => card.price === null ? [] : [[card.entryKey, card.price] as const]));
+  const ordered = orderChecklist(catalogueCards, sort.key, direction, prices, (card) => card.entryKey);
+  const lastPage = Math.max(1, Math.ceil(ordered.length / PAGE_SIZE));
+  const requestedPage = Number(query.page);
+  const page = Number.isInteger(requestedPage) ? Math.max(1, Math.min(lastPage, requestedPage)) : 1;
   const pageCards = ordered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const offers = await getSetCardOffers(set.code, pageCards.map((card) => card.collectorNumber), storeId);
-  const byCollector = new Map(offers.map((offer) => [offer.collectorNumber, offer]));
+  const offers = await getSetCardOffers(set.code, [...new Set(pageCards.map((card) => card.collectorNumber))], storeId);
+  const byFinish = new Map(offers.map((offer) => [catalogueEntryKey(offer.collectorNumber, offer.finish), offer]));
   const entries = pageCards.map((card) => {
-    const offer = byCollector.get(card.collectorNumber);
+    const offer = byFinish.get(card.entryKey);
     return {
       card,
+      entryKey: card.entryKey,
       offer,
       names: cardNames(card.name, card.flavorName),
       href: offer
@@ -287,7 +290,8 @@ export default async function SetPage({
             </div>
           </div>
         )}
-        {search && <p className="text-xs text-cream-dim">{plural(matches.length, "matching card")}</p>}
+        <p className="text-xs text-cream-dim">Finishes are listed separately. Store coverage counts each collector number once.</p>
+        {search && <p className="text-xs text-cream-dim">{plural(catalogueCards.length, "matching printing")}</p>}
         {entries.length ? (
           <>
             {view === "gallery" ? (
@@ -308,12 +312,13 @@ export default async function SetPage({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-subtle/60">
-                      {entries.map(({ card, offer, names, href: link, price, imageUri, wishlistItem }) => (
-                        <tr key={card.collectorNumber} className="hover:bg-muted/40 focus-within:bg-muted/40">
+                      {entries.map(({ card, entryKey, offer, names, href: link, price, imageUri, wishlistItem }) => (
+                        <tr key={entryKey} className="hover:bg-muted/40 focus-within:bg-muted/40">
                           <td className="px-3 py-2">
                             <ChecklistCardName href={link} name={names.primary}
                               secondaryName={names.secondary}
                               collectorNumber={card.collectorNumber} imageUri={imageUri} />
+                            {wishlistItem && <span className="mt-1 block text-xs text-accent-light">{variantBadgeWithFoil(wishlistItem) ?? VARIANT_LABELS.standard}</span>}
                             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-cream-dim md:hidden">
                               <CardRarity code={set.code} setName={set.name} rarity={card.rarity} />
                               <CardColours colours={card.colours} />

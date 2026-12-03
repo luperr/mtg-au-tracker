@@ -368,6 +368,10 @@ Browse Sets lists Scryfall sets grouped by parent, with type filters and release
 Each `/sets/[code]` page is a checklist of the set: list or gallery view, three gallery densities
 (medium default), name/collector search, sorting by name, rarity, actual card colour, type or best
 price (store-scoped when a store is selected), and display preferences saved across sets.
+Catalogue entries are separate per collector number and finish; finish-level prices are sorted
+before pagination. Coverage and market statistics still count collector numbers once, taking the
+cheapest finish for each. `set-catalogue-entries.ts` builds stable finish keys shared by list and
+gallery rows, so links and wishlist hearts stay attached to their exact printing.
 - Coverage and the market overview are computed from `card_listings` for the set's collector
   numbers only; `summarizeSetMarket()` (pure, unit-tested) sums the available prices and picks the
   highest-price card and the fewest-seller card.
