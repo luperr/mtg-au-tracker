@@ -4,13 +4,14 @@ import { useState } from "react";
 import { BuyLink } from "@/app/BuyLink";
 import { useWantList, type WantListItem } from "@/app/WantListContext";
 import { cardHref, fmtAUD, fmtCents, plural } from "@/lib/utils";
+import { cardNames } from "@/lib/card-names";
 import { CardThumb } from "@/app/CardThumb";
 import { track } from "@/lib/analytics";
 import { variantBadgeWithFoil } from "@/lib/variant-utils";
 import { MAX_CARD_QTY } from "@/lib/config";
 import { itemQty, totalQty, type PlannedFlags, type StoreGroup } from "@/lib/optimiser/want-list";
 import { EditablePostageRow } from "./EditablePostageRow";
-import { useCardHover } from "./CardPreview";
+import { useCardHover } from "@/app/CardPreview";
 import { PrintingPicker } from "./PrintingPicker";
 
 /** What the last optimise changed about a card, as small warning chips. */
@@ -30,11 +31,13 @@ function Flags({ item, planned }: { item: WantListItem; planned: PlannedFlags })
  * One card on the list, at the listing it's bought from. The controls edit what
  * the user wants (qty, printing mode); Optimise then finds where to buy it.
  */
-function CardRow({ item, planned }: { item: WantListItem; planned?: PlannedFlags }) {
+function CardRow({ item, planned, printedName }: { item: WantListItem; planned?: PlannedFlags; printedName?: string }) {
   const { updateItem, removeItem } = useWantList();
   const hover = useCardHover()(item.imageUri, item.isFoil);
   const qty = itemQty(item);
   const badge = variantBadgeWithFoil(item);
+  const href = cardHref(item.cardSlug, item.cardId, { printing: item.printingId });
+  const names = cardNames(item.cardName, printedName);
 
   function remove() {
     removeItem(item.id);
@@ -43,14 +46,15 @@ function CardRow({ item, planned }: { item: WantListItem; planned?: PlannedFlags
 
   return (
     <li className="flex gap-3 border-b border-subtle/60 px-3 py-2.5 last:border-0">
-      <span className="shrink-0" {...hover}><CardThumb uri={item.imageUri} foil={item.isFoil} className="w-9" /></span>
+      <a href={href} aria-label={`View ${item.cardName} printing`} className="shrink-0" {...hover}><CardThumb uri={item.imageUri} foil={item.isFoil} className="w-9 object-cover" /></a>
 
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <a href={cardHref(item.cardSlug, item.cardId)} className="font-medium text-cream hover:text-accent" {...hover}>
-              {item.cardName}
+            <a href={href} className="font-medium text-cream hover:text-accent" {...hover}>
+              {names.primary}
             </a>
+            {names.secondary && <span className="block text-xs text-cream-dim">{names.secondary}</span>}
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-cream-dim">
               <span className="sm:hidden">{item.setName}</span>
               {badge && <span className="text-accent-light">{badge}</span>}
@@ -59,8 +63,8 @@ function CardRow({ item, planned }: { item: WantListItem; planned?: PlannedFlags
             </div>
           </div>
           <div className="shrink-0 text-right">
-            <div className="text-sm font-semibold text-price whitespace-nowrap">{fmtAUD(item.priceAud * qty)}</div>
-            {qty > 1 && <div className="text-[11px] text-cream-dim whitespace-nowrap">{fmtAUD(item.priceAud)} each</div>}
+            <div className="text-sm font-semibold text-price whitespace-nowrap">{item.storeId ? fmtAUD(item.priceAud * qty) : "Unpriced"}</div>
+            {qty > 1 && item.storeId && <div className="text-[11px] text-cream-dim whitespace-nowrap">{fmtAUD(item.priceAud)} each</div>}
           </div>
         </div>
 
@@ -120,10 +124,13 @@ export function StoreSection({
   store,
   planned,
   onExclude,
+  printingNames,
 }: {
   store: StoreGroup;
   planned: Map<string, PlannedFlags> | null;
   onExclude: () => void;
+  /** Printed names for reskinned printings, keyed by printing id. */
+  printingNames: Record<string, string>;
 }) {
   const { storeShippingOverrides, setStoreShipping } = useWantList();
   const [collapsed, setCollapsed] = useState(false);
@@ -141,7 +148,7 @@ export function StoreSection({
         <h3 className="font-semibold text-cream">{store.storeName}</h3>
         <span className="shrink-0 text-sm text-cream-dim">
           {plural(copies, "card")}
-          {" · "}<span className="font-semibold text-price">{store.estimated ? "~" : ""}{fmtCents(store.subtotalCents + store.postageCents)}</span>
+          {" · "}<span className="font-semibold text-price">{store.estimated ? "~" : ""}{store.storeId ? fmtCents(store.subtotalCents + store.postageCents) : "Unpriced"}</span>
           <span className="ml-2 text-xs opacity-60" aria-hidden>{collapsed ? "▶" : "▼"}</span>
         </span>
       </button>
@@ -149,12 +156,13 @@ export function StoreSection({
       {!collapsed && (
         <>
           <ul>
-            {store.items.map((item) => <CardRow key={item.id} item={item} planned={planned?.get(item.id)} />)}
+            {store.items.map((item) => <CardRow key={item.id} item={item} planned={planned?.get(item.id)}
+              printedName={printingNames[item.printingId]} />)}
           </ul>
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-subtle bg-cream-muted/50 px-3 py-2 rounded-b-lg text-xs">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-cream-dim">
-              {store.kind === "per-item" ? (
+              {!store.storeId ? <span>Find an available offer with Optimise</span> : store.kind === "per-item" ? (
                 <span>Postage {fmtCents(store.postageCents)} (each listing ships separately)</span>
               ) : store.postageWaived ? (
                 <span className="text-green-400">Free postage at this order size</span>

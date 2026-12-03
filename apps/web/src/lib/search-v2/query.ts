@@ -40,6 +40,7 @@ const FACET_COLUMNS: Record<FacetKey, { value: string; label: string; omit?: str
   set: { value: "set_code", label: "set_name" },
   condition: { value: "condition_key", label: "condition_key" },
   finish: { value: "finish", label: "finish" },
+  language: { value: "language_group", label: "language_group" },
   treatment: { value: "treatment", label: "treatment", omit: DEFAULT_TREATMENT },
 };
 
@@ -75,7 +76,7 @@ function priceRange({ price: { min, max } }: SearchState) {
 function facetPredicate(state: SearchState, except?: FacetKey) {
   return FACET_KEYS.filter((k) => k !== except && state.filters[k].length > 0).reduce(
     (acc, k) => sql`${acc} AND ${sql(FACET_COLUMNS[k].value)} = ANY(${state.filters[k]})`,
-    sql`TRUE`,
+    state.stock === "all" ? sql`TRUE` : sql`in_stock = ${state.stock !== "out"}`,
   );
 }
 
@@ -110,15 +111,22 @@ export async function searchListings(state: SearchState): Promise<SearchV2Result
   const groupKey = sql(GROUP_KEY[state.view]);
   const q = state.q;
 
-  // Same ranking as searchCards(), so the cap keeps the best name matches.
+  // Same ranking as searchCards(), so the cap keeps the best name matches. A reskinned
+  // printing's own name matching the query outranks a weak oracle-name match, so
+  // "empress sato" finds Empress Galina's Stardates printing.
   const nameRank = sql`
     CASE
       WHEN lower(c.name) = lower(${q})                          THEN 0
-      WHEN lower(c.name) LIKE lower(${escapeLike(q)}) || '%'    THEN 1
-      WHEN strpos(' ' || lower(c.name), ' ' || lower(${q})) > 0 THEN 2
-      ELSE 3
+      WHEN EXISTS (SELECT 1 FROM printings fp
+                    WHERE fp.card_id = c.id AND lower(fp.flavor_name) = lower(${q})) THEN 1
+      WHEN lower(c.name) LIKE lower(${escapeLike(q)}) || '%'    THEN 2
+      WHEN strpos(' ' || lower(c.name), ' ' || lower(${q})) > 0 THEN 3
+      ELSE 4
     END,
-    word_similarity(${q}, c.name) DESC, length(c.name), c.name, c.id`;
+    greatest(word_similarity(${q}, c.name),
+      COALESCE((SELECT max(word_similarity(${q}, fp.flavor_name)) FROM printings fp
+                 WHERE fp.card_id = c.id AND fp.flavor_name IS NOT NULL), 0)) DESC,
+    length(c.name), c.name, c.id`;
 
   // count(*) in listings view: each listing is its own tile, so DISTINCT is wasted work.
   const tileCount = state.view === "listings" ? sql`count(*)` : sql`count(DISTINCT ${groupKey})`;
@@ -163,6 +171,8 @@ export async function searchListings(state: SearchState): Promise<SearchV2Result
       SELECT c.id, c.slug, c.name, row_number() OVER (ORDER BY ${nameRank}) AS rnk
       FROM cards c
       WHERE c.name ILIKE ${"%" + escapeLike(q) + "%"}
+         OR EXISTS (SELECT 1 FROM printings fp
+                     WHERE fp.card_id = c.id AND fp.flavor_name ILIKE ${"%" + escapeLike(q) + "%"})
       ORDER BY ${nameRank}
       LIMIT ${SEARCH_V2_CARD_CAP + 1}
     ),
@@ -181,9 +191,10 @@ export async function searchListings(state: SearchState): Promise<SearchV2Result
       SELECT
         sp.id::text AS listing_id,
         c.id AS card_id, c.slug, c.name,
-        p.id AS printing_id, p.set_code, p.set_name, p.collector_number, p.rarity,
+        p.id AS printing_id, p.set_code, p.set_name, p.collector_number, p.flavor_name, p.rarity,
+        p.language, CASE WHEN p.language = 'en' THEN 'en' ELSE 'nonenglish' END AS language_group,
         p.is_foil, p.finish, p.treatment, p.border_color, p.frame_effects, p.image_uri, p.released_at,
-        sp.price_aud::numeric AS price, sp.shipping_aud, sp.condition, sp.url,
+        sp.in_stock, sp.scraped_at, sp.price_aud::numeric AS price, sp.shipping_aud, sp.condition, sp.url,
         sp.store_id, s.name AS store_name,
         -- Unnormalised and missing conditions share one bucket, so the facet has a
         -- value to filter on instead of NULL (which = ANY can never match).
@@ -191,9 +202,7 @@ export async function searchListings(state: SearchState): Promise<SearchV2Result
         CASE sp.condition WHEN 'NM' THEN 0 WHEN 'LP' THEN 1 WHEN 'MP' THEN 2 WHEN 'HP' THEN 3 WHEN 'DMG' THEN 4 ELSE 5 END AS condition_rank
       FROM cand c
       JOIN printings p ON p.card_id = c.id
-      -- In stock only: an out-of-stock listing is a price nobody can pay. A stock
-      -- filter can come back once stores expose quantities rather than a flag.
-      JOIN card_listings sp ON sp.card_id = p.card_id AND sp.printing_id = p.id AND sp.price_type = 'sell' AND sp.in_stock
+      JOIN card_listings sp ON sp.card_id = p.card_id AND sp.printing_id = p.id AND sp.price_type = 'sell'
       JOIN stores s ON s.id = sp.store_id
       WHERE c.rnk <= ${SEARCH_V2_CARD_CAP}
     ),
@@ -203,7 +212,7 @@ export async function searchListings(state: SearchState): Promise<SearchV2Result
     winners AS (
       SELECT DISTINCT ON (group_key) *
       FROM filtered
-      ORDER BY group_key, price, store_id, condition_rank, listing_id
+      ORDER BY group_key, in_stock DESC, price, store_id, condition_rank, listing_id
     ),
     pg AS (
       SELECT *, row_number() OVER (ORDER BY ${orderBy(state)}) AS ord
@@ -224,11 +233,11 @@ export async function searchListings(state: SearchState): Promise<SearchV2Result
         AND NOT EXISTS (SELECT 1 FROM listings l WHERE l.card_id = c.id)
     ),
     unlisted_page AS (
-      SELECT u.*, np.set_code, np.set_name, np.rarity, np.image_uri, np.released_at
+      SELECT u.*, np.set_code, np.set_name, np.rarity, np.image_uri, np.released_at, np.flavor_name
       FROM (SELECT * FROM unlisted ORDER BY rnk LIMIT ${SEARCH_V2_PAGE_SIZE}) u
       -- Newest printing: for an upcoming card, the set it's about to release in.
       LEFT JOIN LATERAL (
-        SELECT p.set_code, p.set_name, p.rarity, p.image_uri, p.released_at
+        SELECT p.set_code, p.set_name, p.rarity, p.image_uri, p.released_at, p.flavor_name
         FROM printings p
         WHERE p.card_id = u.id
         ORDER BY p.released_at DESC, p.is_foil, p.id
@@ -237,10 +246,10 @@ export async function searchListings(state: SearchState): Promise<SearchV2Result
     )
     SELECT
       (SELECT json_agg(json_build_object(
-          'key', group_key, 'card_id', card_id, 'slug', slug, 'name', name,
+          'key', group_key, 'card_id', card_id, 'slug', slug, 'name', name, 'flavor_name', flavor_name,
           'printing_id', printing_id, 'set_code', set_code, 'set_name', set_name,
           'collector_number', collector_number, 'rarity', rarity, 'is_foil', is_foil,
-          'finish', finish, 'treatment', treatment, 'border_color', border_color,
+          'in_stock', in_stock, 'scraped_at', scraped_at, 'language', language, 'finish', finish, 'treatment', treatment, 'border_color', border_color,
           'frame_effects', frame_effects, 'image_uri', image_uri, 'price', price,
           'shipping_aud', shipping_aud, 'condition', condition,
           'url', url, 'store_id', store_id, 'store_name', store_name,
@@ -255,7 +264,7 @@ export async function searchListings(state: SearchState): Promise<SearchV2Result
           'listings', count(*) FILTER (WHERE ${priceRange(state)})
         ) FROM listings WHERE ${facetPredicate(state)}) AS counts,
       (SELECT json_agg(json_build_object(
-          'card_id', id, 'slug', slug, 'name', name, 'set_code', set_code, 'set_name', set_name,
+          'card_id', id, 'slug', slug, 'name', name, 'flavor_name', flavor_name, 'set_code', set_code, 'set_name', set_name,
           'rarity', rarity, 'image_uri', image_uri, 'released_at', released_at,
           -- Sydney's date, not the server's: a set releases on the AU calendar day.
           'upcoming', released_at > (now() AT TIME ZONE 'Australia/Sydney')::date
