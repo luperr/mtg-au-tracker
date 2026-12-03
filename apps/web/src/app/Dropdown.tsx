@@ -4,8 +4,7 @@ import { useState, useRef, useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 /**
- * The site's filter pill: Dropdown buttons, the card page's "In stock" toggle and the
- * search filter chips all share it so they read as one control family.
+ * Shared styling for dropdown buttons and filter chips.
  */
 export function pillClass(active: boolean, shape: "rounded-full" | "rounded-lg" = "rounded-full"): string {
   return `${shape} border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors shrink-0 ${
@@ -17,21 +16,39 @@ export function pillClass(active: boolean, shape: "rounded-full" | "rounded-lg" 
 
 export function Dropdown({
   label,
+  ariaLabel,
   active,
   align = "left",
   rounded = false,
+  closeOnSelect = false,
+  buttonClassName,
   children,
 }: {
   label: string;
+  ariaLabel?: string;
   active?: boolean;
   align?: "left" | "right";
   rounded?: boolean;
+  closeOnSelect?: boolean;
+  buttonClassName?: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [panelStyle, setPanelStyle] = useState<React.CSSProperties>({});
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+
+  function closeAndFocus() {
+    setOpen(false);
+    buttonRef.current?.focus({ preventScroll: true });
+  }
+
+  useEffect(() => {
+    if (!open || !closeOnSelect) return;
+    const option = panelRef.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
+      ?? panelRef.current?.querySelector<HTMLButtonElement>("button");
+    option?.focus({ preventScroll: true });
+  }, [open, closeOnSelect]);
 
   // Close on click outside — must check both the button and the portal panel
   useEffect(() => {
@@ -78,19 +95,31 @@ export function Dropdown({
   }, [open, align]);
 
   return (
-    <div className="relative shrink-0">
+    <div
+      className="relative shrink-0"
+      onKeyDown={(event) => {
+        if (!open || event.key !== "Escape") return;
+        event.stopPropagation();
+        closeAndFocus();
+      }}
+    >
       <button
         ref={buttonRef}
+        aria-label={ariaLabel}
+        aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className={`flex items-center gap-1.5 ${pillClass(!!active, rounded ? "rounded-full" : "rounded-lg")}`}
+        className={`flex items-center gap-1.5 ${pillClass(!!active, rounded ? "rounded-full" : "rounded-lg")} ${buttonClassName ?? ""}`}
       >
         {label}
-        <span className="text-[9px] opacity-50">{open ? "▲" : "▼"}</span>
+        <span aria-hidden="true" className="text-[9px] opacity-50">{open ? "▲" : "▼"}</span>
       </button>
       {open &&
         createPortal(
           <div
             ref={panelRef}
+            onClick={(event) => {
+              if (closeOnSelect && (event.target as Element).closest("button")) closeAndFocus();
+            }}
             style={{ ...panelStyle, position: "absolute", zIndex: 9999, minWidth: 190 }}
             className="rounded-lg border border-subtle bg-surface shadow-xl shadow-black/50"
           >
@@ -118,6 +147,7 @@ export function OptionItem({
 }) {
   return (
     <button
+      aria-pressed={checked}
       onClick={onClick}
       className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors hover:bg-muted ${
         checked ? "text-cream" : "text-cream-dim"

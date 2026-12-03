@@ -146,3 +146,16 @@ describe("describeRefinement", () => {
     expect(describeRefinement(base, setPrice(base, { min: null, max: 5 }))).toEqual({ kind: "price" });
   });
 });
+
+
+describe("availability", () => {
+  it("defaults to stock and round-trips explicit all/out filters", () => {
+    expect(parseSearchParams({}).stock).toBe("in");
+    for (const stock of ["out", "all"] as const) {
+      const state = parseSearchParams({ q: "Sol Ring", stock });
+      expect(parseSearchParams(Object.fromEntries(new URLSearchParams(toQueryString(state)))).stock).toBe(stock);
+      expect(clearFilters(state).stock).toBe("in");
+      expect(activeFilterCount(state)).toBe(1);
+    }
+  });
+});
