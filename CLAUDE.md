@@ -609,7 +609,10 @@ the bot can't commit there afterwards. The entry is rebuilt from the base branch
 push, so rewording a flag replaces it rather than adding a second. Pull before pushing again
 after the bot commits. That bot commit is made with `GITHUB_TOKEN`, so it triggers no
 workflows — CI's last result is for the commit before it. Editing `entries.json` directly in
-the PR also satisfies the check. Two open PRs with entries will conflict on `entries.json`;
+the PR also satisfies the check. **Fork PRs** get a read-only token, so the bot can't commit
+there: the check passes if the fork's `entries.json` already carries the entry, and otherwise
+fails naming the entry to add. Keep the trigger `pull_request` — `pull_request_target` would
+hand fork code a write token. Two open PRs with entries will conflict on `entries.json`;
 the second to merge needs a rebase and the check re-run. Write entries for users, not
 developers — new stores, features they'll see, fixes to things they'd have noticed.
 
