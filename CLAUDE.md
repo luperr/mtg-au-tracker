@@ -498,6 +498,11 @@ and every image hits the home server. Hotlinked, a search tile was an 80–160KB
   in one bucket and break images site-wide.
 - A URL that isn't on `cards.scryfall.io` (e.g. `errors.scryfall.com/soon.jpg`) renders
   `unoptimized` rather than failing. Thumbnails resize from Scryfall's `small` rendition.
+- **Foil is marked by `CardImage` itself.** Pass `foil={printing.isFoil}` (true for etched too)
+  and it lays the `.foil-sheen` over the art, so every surface — search tiles, the card page,
+  want-list thumbnails and its hover preview — marks foils the same way. Name the finish with the
+  surface's own badge (`variantBadgeWithFoil()`), not on the art. The art always sits in a
+  `.card-art` box that takes the caller's `className`/`style`; the `<img>` fills it.
 - Give `sizes` for art that scales with the layout (tiles), or a fixed `width` in CSS px
   (thumbnails, the card page, popups) so only the 1x/2x files are listed. Use `priority` only for
   what's on screen at load: the first results row and the card page's *initial* image.

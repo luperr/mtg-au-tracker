@@ -67,7 +67,7 @@ const TILE_SIZES = "(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 20vw";
 
 /** `priority`: an above-the-fold tile, loaded at once rather than lazily. */
 export function ListingTile({ tile, view, query, priority = false }: { tile: SearchTile; view: SearchView; query: string; priority?: boolean }) {
-  const href = cardHref(tile.slug, tile.card_id, query, view === "card" ? undefined : tile.printing_id);
+  const href = cardHref(tile.slug, tile.card_id, { q: query, printing: view === "card" ? undefined : tile.printing_id });
   const onCardClick = () => track("card-click", { card: tile.name, source: "search-v2" });
   const badges = [
     tile.finish !== "nonfoil" && facetValueLabel("finish", tile.finish),
@@ -81,11 +81,11 @@ export function ListingTile({ tile, view, query, priority = false }: { tile: Sea
         {tile.image_uri ? (
           <CardImage
             uri={tile.image_uri}
-            finish={tile.finish}
+            foil={tile.is_foil}
             alt={tile.name}
             sizes={TILE_SIZES}
             priority={priority}
-            className="w-full object-cover group-hover:scale-[1.02] transition-transform duration-200"
+            className="w-full group-hover:scale-[1.02] transition-transform duration-200"
           />
         ) : (
           <div className="w-full bg-muted flex items-center justify-center text-cream-dim/30 text-xs" style={{ aspectRatio: MTG_CARD_ASPECT_RATIO }}>
@@ -152,7 +152,7 @@ function fmtReleaseDate(date: string): string {
 
 /** A matched card no store has in stock — same frame as ListingTile, minus price and buy link. */
 export function UnlistedTile({ card, query }: { card: UnlistedCard; query: string }) {
-  const href = cardHref(card.slug, card.card_id, query);
+  const href = cardHref(card.slug, card.card_id, { q: query });
   const onCardClick = () => track("card-click", { card: card.name, source: "search-v2" });
 
   return (
