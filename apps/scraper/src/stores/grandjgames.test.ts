@@ -29,10 +29,12 @@ function card(opts: { id: string; title: string; price?: string; was?: string; o
   </article></li>`;
 }
 
-function page(cards: string[], links: string[] = []): string {
+// Pages link a next page unless `last` says otherwise, as every page but the last does.
+function page(cards: string[], links: string[] = [], last = false): string {
   const nav = links.map((l) => `<a href="https://grandjgames.com${l}">x</a>`).join("");
   const grid = cards.length ? `<ul class="productGrid">${cards.join("")}</ul>` : "";
-  return `${nav}<div id="product-listing-container">${grid}</div><article class="menu"><a data-product-id="9">x</a></article>`;
+  const next = last ? "" : `<li class="pagination-item pagination-item--next"><a href="?page=2">Next</a></li>`;
+  return `${nav}<div id="product-listing-container">${grid}<ul class="pagination-list">${next}</ul></div><article class="menu"><a data-product-id="9">x</a></article>`;
 }
 
 describe("parseTitle", () => {
@@ -74,13 +76,12 @@ describe("parseTitle", () => {
     expect(parseTitle("The List - Painful Lesson (BBD)-154C")).toMatchObject({ rawName: "Painful Lesson (BBD)" });
   });
 
-  it("takes finish from the trailing groups, not the name", () => {
-    expect(parseTitle("CMR-001R Lavinia, Foil to Conspiracy")).toMatchObject({ isFoil: false });
-    expect(parseTitle("[MH2-0001](R) Example (Etched Foil)")).toMatchObject({ finish: "etched", isFoil: true });
-  });
-
-  it("reads a condition suffix", () => {
-    expect(parseTitle("[DFT-0001](R) Example (LP)")).toMatchObject({ condition: "LP" });
+  it.each([
+    ["CMR-001R Lavinia, Foil to Conspiracy", { isFoil: false }], // finish from trailing groups, not the name
+    ["[MH2-0001](R) Example (Etched Foil)", { finish: "etched", isFoil: true }],
+    ["[DFT-0001](R) Example (LP)", { condition: "LP" }],
+  ])("reads the variant groups of %s", (title, want) => {
+    expect(parseTitle(title)).toMatchObject(want);
   });
 
   it.each([
@@ -101,17 +102,18 @@ describe("parseTitle", () => {
 
 describe("parseProductPage", () => {
   it("reads grid products only, with the sale price and stock", () => {
-    const products = parseProductPage(page([
+    const { products, hasNext } = parseProductPage(page([
       card({ id: "1", title: "[DFT-0118](R) Count on Luck", price: "1.00$ AUD", was: "2.00$ AUD" }),
       card({ id: "2", title: "[ECC-0001](M) Ashling, the Limitless (Borderless) (Foil)", outOfStock: true }),
     ]));
+    expect(hasNext).toBe(true);
     expect(products.map((p) => p.productId)).toEqual(["1", "2"]);
     expect(products[0].card).toMatchObject({ price: "1.00", inStock: true, sourceUrl: "https://grandjgames.com/p1/" });
     expect(products[1].card).toMatchObject({ price: "1.50", inStock: false });
   });
 
   it("tells an empty category from a page that isn't one", () => {
-    expect(parseProductPage(page([]))).toEqual([]);
+    expect(parseProductPage(page([], [], true))).toEqual({ products: [], hasNext: false });
     expect(() => parseProductPage("<h1>Down for maintenance</h1>")).toThrow("Not a category listing");
   });
 });
@@ -145,6 +147,15 @@ describe("GrandJGamesScraper", () => {
       return page(cards, [`${SINGLES}trk-star-trek/`]);
     });
     expect(await collect(s)).toEqual(["Shared", "From Desc", "From Set"]);
+  });
+
+  it("stops at a short last page without requesting the empty one after it", async () => {
+    const { s, urls } = scraper((u) => {
+      const p = Number(u.searchParams.get("page"));
+      return page([card({ id: `${u.pathname}${u.searchParams.get("sort")}${p}`, title: `DFT-00${p}C N${p}` })], [], p === 2);
+    });
+    await collect(s);
+    expect(Math.max(...urls().map((u) => Number(u.searchParams.get("page") ?? 0)))).toBe(2);
   });
 
   it("never requests past the page cap", async () => {

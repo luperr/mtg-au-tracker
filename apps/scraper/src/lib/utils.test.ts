@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { todayISO, matchRate, mapWithConcurrency, mapConcurrentStream, parsePrice, unpadCollector } from "./utils.js";
+import { todayISO, matchRate, mapWithConcurrency, mapConcurrentStream, parsePrice, unpadCollector, finishFromText } from "./utils.js";
 
 describe("todayISO", () => {
   afterEach(() => {
@@ -237,6 +237,13 @@ describe("parsePrice", () => {
   it("returns null when there is no price", () => {
     expect(parsePrice("Out of stock.")).toBeNull();
   });
+});
+
+describe("finishFromText", () => {
+  it.each([["(Etched Foil)", "etched"], ["(Foil) (Borderless)", "foil"], ["(Borderless)", null], ["Foiled", null]])(
+    "%s → %s",
+    (text, want) => expect(finishFromText(text)).toBe(want),
+  );
 });
 
 describe("unpadCollector", () => {

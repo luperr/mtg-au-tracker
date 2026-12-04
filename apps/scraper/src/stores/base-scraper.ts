@@ -20,6 +20,9 @@
  *                                        never pay for a Chromium page at all.
  *   - close()                          — shuts down the browser when scraping is done
  *
+ * A subclass that sets browserFallback = false never escalates: a challenge or a
+ * 403 is thrown to the caller as a ChallengeDetectedError.
+ *
  * All methods share one Browser + BrowserContext (opened lazily, closed via close()).
  * Rate-limited to 500ms between requests (sequential) — concurrent scrapers manage
  * their own pacing via concurrency limits rather than this global timer.
@@ -100,10 +103,10 @@ export abstract class BaseScraper implements StoreScraper {
   private context: BrowserContext | null = null;
   private lastRequestAt = 0;
   private readonly rateLimitMs = 500;
-  // Once a plain fetch() hits a bot challenge, remember it for the rest of this
-  // run so we don't keep re-discovering the same block on every subsequent call.
   /** false: a challenge or 403 is a refusal — throw instead of retrying in Chromium. */
   protected readonly browserFallback: boolean = true;
+  // Once a plain fetch() hits a bot challenge, remember it for the rest of this
+  // run so we don't keep re-discovering the same block on every subsequent call.
   private useBrowserForJson = false;
   private useBrowserForHtml = false;
 

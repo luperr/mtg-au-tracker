@@ -26,7 +26,7 @@ import { extractTreatment, isKnownCondition, normaliseCondition, type ScrapedCar
 import { BaseScraper, ChallengeDetectedError } from "./base-scraper.js";
 import { ART_CARD } from "../matching/card-matcher.js";
 import { logger } from "../lib/logger.js";
-import { parsePrice, unpadCollector } from "../lib/utils.js";
+import { finishFromText, parsePrice, unpadCollector } from "../lib/utils.js";
 import { GRANDJ_BASE_URL, GRANDJ_MAX_FAILED_PAGES, GRANDJ_MAX_PAGES, GRANDJ_PAGE_SIZE } from "../lib/config.js";
 
 const log = logger.child({ component: "grandjgames" });
@@ -100,7 +100,7 @@ export function parseTitle(title: string): ParsedTitle {
   }
 
   const variant = groups.join(" ");
-  const finish = /\betched\b/i.test(variant) ? "etched" : /\bfoil\b/i.test(variant) ? "foil" : "nonfoil";
+  const finish = finishFromText(variant) ?? "nonfoil";
 
   return {
     ...identity,
@@ -112,10 +112,11 @@ export function parseTitle(title: string): ParsedTitle {
 }
 
 /**
- * Products on one category page. Throws when the page isn't a category listing
- * at all, which must not be mistaken for the end of the category.
+ * Products on one category page, and whether it links a next page. Throws when
+ * the page isn't a category listing at all, which must not be mistaken for the
+ * end of the category.
  */
-export function parseProductPage(html: string): ListedProduct[] {
+export function parseProductPage(html: string): { products: ListedProduct[]; hasNext: boolean } {
   // The nav ahead of the listing is over half of each ~870KB page. Skip parsing it.
   const start = html.indexOf('id="product-listing-container"');
   if (start === -1) throw new Error("Not a category listing page");
@@ -149,7 +150,8 @@ export function parseProductPage(html: string): ListedProduct[] {
       },
     });
   });
-  return products;
+  // The pagination sits after the grid, inside the slice.
+  return { products, hasNext: $(".pagination-item--next").length > 0 };
 }
 
 const SUBCATEGORY = new RegExp(`^${SINGLES_PATH}[^/]+/$`);
@@ -168,11 +170,10 @@ export class GrandJGamesScraper extends BaseScraper {
   private failedPages = 0;
   private seen = new Set<string>();
 
-  // A 403 is a refusal: stop, and let runStore() keep yesterday's prices.
   protected override readonly browserFallback = false;
 
-  /** One page's products, or null if it failed and was skipped. */
-  private async loadPage(url: string): Promise<ListedProduct[] | null> {
+  /** One page, or null if it failed and was skipped. */
+  private async loadPage(url: string): Promise<ReturnType<typeof parseProductPage> | null> {
     this.pages++;
     try {
       return parseProductPage(await this.fetchHtml(url));
@@ -195,12 +196,13 @@ export class GrandJGamesScraper extends BaseScraper {
     let hitCap = false;
 
     for (let page = 1; page <= GRANDJ_MAX_PAGES; page++) {
-      const products = await this.loadPage(`${GRANDJ_BASE_URL}${path}?sort=${sort}&limit=${GRANDJ_PAGE_SIZE}&page=${page}`);
-      if (products === null) {
+      const loaded = await this.loadPage(`${GRANDJ_BASE_URL}${path}?sort=${sort}&limit=${GRANDJ_PAGE_SIZE}&page=${page}`);
+      if (loaded === null) {
         // Likely a dead link: don't spend requests, or the failure limit, on the rest of it.
         if (page === 1 && path !== SINGLES_PATH) break;
         continue;
       }
+      const { products, hasNext } = loaded;
       if (products.length === 0) {
         if (page === 1 && path === SINGLES_PATH) {
           throw new Error(`Grand J Games: no products on the first page of ${sort}`);
@@ -221,6 +223,9 @@ export class GrandJGamesScraper extends BaseScraper {
         if (product.card.inStock) newInStock++;
         yield product.card;
       }
+      // The last page: saves requesting the empty one after it. A full page goes
+      // on regardless, so a theme change that drops the link can't end a walk early.
+      if (!hasNext && products.length < GRANDJ_PAGE_SIZE) break;
     }
 
     log.info(

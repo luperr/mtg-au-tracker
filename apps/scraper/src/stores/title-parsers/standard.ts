@@ -15,7 +15,7 @@
 import { stripVariant } from "@mtg-au/shared";
 import type { ShopifyProduct } from "../shopify-types.js";
 import { parseSkuData } from "../sku-parser.js";
-import { unpadCollector } from "../../lib/utils.js";
+import { finishFromText, unpadCollector } from "../../lib/utils.js";
 
 // ── Product title parsing ─────────────────────────────────────────────────────
 // Strip common set-suffix patterns to get the clean card name.
@@ -215,7 +215,7 @@ export function parseStandardTitle(product: ShopifyProduct): StandardTitleResult
       setName: collectorBeforeSet[3].trim(),
       collectorNumber: unpadCollector(collectorBeforeSet[2]),
       skuFoil: skuData.isFoil,
-      titleFinish: /\betched\b/i.test(suffix) ? "etched" : /\bfoil\b/i.test(suffix) ? "foil" : null,
+      titleFinish: finishFromText(suffix),
     };
   }
 

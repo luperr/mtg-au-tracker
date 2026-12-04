@@ -33,6 +33,11 @@ export function unpadCollector(raw: string): string {
   return raw.replace(/^([A-Za-z]?)0*(\d)/, "$1$2").toLowerCase();
 }
 
+/** Finish named in a title's variant text, or null. "Etched Foil" is etched, so etched wins. */
+export function finishFromText(text: string): "etched" | "foil" | null {
+  return /\betched\b/i.test(text) ? "etched" : /\bfoil\b/i.test(text) ? "foil" : null;
+}
+
 /**
  * Run `fn` over `items` with at most `limit` calls in flight, returning results
  * in input order.
