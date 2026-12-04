@@ -29,6 +29,7 @@
 
 import { stripVariant } from "@mtg-au/shared";
 import type { ShopifyProduct, DialectTitleResult } from "../shopify-types.js";
+import { unpadCollector } from "../../lib/utils.js";
 
 /** Bracketed flags: "[FOIL]", "[ EF ]" (etched foil), "[ BL ]" (borderless). */
 const BRACKET_FLAG_RE = /^\s*\[([^\]]*)\]\s*/;
@@ -162,7 +163,7 @@ function splitOnCollector(body: string): { name: string; collector: string; tail
     if (!name) continue;
     return {
       name,
-      collector: match[1].replace(/^([A-Za-z]?)0*(\d)/, "$1$2").toLowerCase(),
+      collector: unpadCollector(match[1]),
       tail: body.slice(match.index + match[0].length).replace(/^\s*[-–—]\s*/, "").trim(),
     };
   }

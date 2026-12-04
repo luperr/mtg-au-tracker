@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { todayISO, matchRate, mapWithConcurrency, mapConcurrentStream } from "./utils.js";
+import { todayISO, matchRate, mapWithConcurrency, mapConcurrentStream, parsePrice, unpadCollector, finishFromText } from "./utils.js";
 
 describe("todayISO", () => {
   afterEach(() => {
@@ -224,5 +224,30 @@ describe("mapConcurrentStream", () => {
   it("still runs every item when the limit is NaN", async () => {
     const result = await collect(mapConcurrentStream([1, 2, 3], Number.NaN, async (n) => n * 2));
     expect(result.sort((a, b) => a - b)).toEqual([2, 4, 6]);
+  });
+});
+
+describe("parsePrice", () => {
+  it("strips currency text and thousands separators", () => {
+    expect(parsePrice("AUD$ 760.00")).toBe("760.00");
+    expect(parsePrice("AUD$ 1,760.00")).toBe("1760.00");
+    expect(parsePrice("1,299.00$ AUD")).toBe("1299.00");
+  });
+
+  it("returns null when there is no price", () => {
+    expect(parsePrice("Out of stock.")).toBeNull();
+  });
+});
+
+describe("finishFromText", () => {
+  it.each([["(Etched Foil)", "etched"], ["(Foil) (Borderless)", "foil"], ["(Borderless)", null], ["Foiled", null]])(
+    "%s → %s",
+    (text, want) => expect(finishFromText(text)).toBe(want),
+  );
+});
+
+describe("unpadCollector", () => {
+  it.each([["0387", "387"], ["012a", "12a"], ["P006", "p6"], ["000", "0"], ["12", "12"]])("%s → %s", (raw, want) => {
+    expect(unpadCollector(raw)).toBe(want);
   });
 });

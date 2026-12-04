@@ -15,6 +15,7 @@
 import { stripVariant } from "@mtg-au/shared";
 import type { ShopifyProduct } from "../shopify-types.js";
 import { parseSkuData } from "../sku-parser.js";
+import { finishFromText, unpadCollector } from "../../lib/utils.js";
 
 // ── Product title parsing ─────────────────────────────────────────────────────
 // Strip common set-suffix patterns to get the clean card name.
@@ -155,16 +156,6 @@ const TRAILING_RARITY_FINISH = new Set([
 ]);
 
 /**
- * Scryfall stores collector numbers unpadded — no printing in the database has a
- * leading zero — while several stores pad to three or four digits. A padded
- * number misses the matcher's "{set}:{collector}:{finish}" index outright.
- */
-function unpadCollector(raw: string): string {
-  const m = /^0*(\d+)([a-z]?)$/i.exec(raw);
-  return m ? (m[1] + m[2]).toLowerCase() : raw.toLowerCase();
-}
-
-/**
  * Gameology style: "FOIL Ephemerate (MH1-007) - Modern Horizons - Magic The Gathering".
  * Uppercase only — "Foil" is a real card name (Prophecy), and it is title-cased.
  */
@@ -224,7 +215,7 @@ export function parseStandardTitle(product: ShopifyProduct): StandardTitleResult
       setName: collectorBeforeSet[3].trim(),
       collectorNumber: unpadCollector(collectorBeforeSet[2]),
       skuFoil: skuData.isFoil,
-      titleFinish: /\betched\b/i.test(suffix) ? "etched" : /\bfoil\b/i.test(suffix) ? "foil" : null,
+      titleFinish: finishFromText(suffix),
     };
   }
 

@@ -16,6 +16,28 @@ export function matchRate(matched: number, total: number): number {
   return parseFloat(((matched / total) * 100).toFixed(1));
 }
 
+/** "AUD$ 1,760.00" → "1760.00". Returns null if no number is present. */
+export function parsePrice(raw: string): string | null {
+  const match = /([\d,]+\.\d{2})/.exec(raw);
+  if (!match) return null;
+  return match[1].replace(/,/g, "");
+}
+
+/**
+ * Scryfall stores collector numbers unpadded — no printing in the database has a
+ * leading zero — while several stores pad to three or four digits. A padded
+ * number misses the matcher's "{set}:{collector}:{finish}" index outright.
+ * A letter prefix is kept: "P006" → "p6".
+ */
+export function unpadCollector(raw: string): string {
+  return raw.replace(/^([A-Za-z]?)0*(\d)/, "$1$2").toLowerCase();
+}
+
+/** Finish named in a title's variant text, or null. "Etched Foil" is etched, so etched wins. */
+export function finishFromText(text: string): "etched" | "foil" | null {
+  return /\betched\b/i.test(text) ? "etched" : /\bfoil\b/i.test(text) ? "foil" : null;
+}
+
 /**
  * Run `fn` over `items` with at most `limit` calls in flight, returning results
  * in input order.
