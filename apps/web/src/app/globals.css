@@ -53,6 +53,28 @@
   }
 }
 
+/* CardImage's box. In the components layer so a caller's utilities (fixed, absolute, inline-block)
+   win over these defaults. */
+@layer components {
+  .card-art {
+    position: relative;
+    display: block;
+  }
+}
+
+/* CardImage's `foil` (foil and etched printings): a translucent rainbow over the art, kept faint
+   enough that the card stays readable. Plain alpha, no blend mode, so it's cheap to composite. */
+.foil-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.4;
+  background:
+    linear-gradient(125deg, transparent 12%, #70edff55 24%, #b98bff88 35%, #ff8fca66 46%, #ffe39088 57%, #7cf5c366 68%, transparent 84%),
+    linear-gradient(125deg, transparent 38%, #ffffff99 49%, transparent 60%);
+}
+
 /* ── Logo gradient text ──────────────────────────────────────────────── */
 .logo-gradient {
   background: linear-gradient(180deg, #257180 0%, #FD8B51 100%);

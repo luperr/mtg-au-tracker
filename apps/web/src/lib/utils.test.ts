@@ -39,5 +39,11 @@ describe("cardHref", () => {
   it("uses slug even when it matches the id", () => {
     expect(cardHref("abc123", "abc123")).toBe("/cards/abc123");
   });
-});
 
+  it("carries the search query and the printing scope, encoded", () => {
+    const url = new URL(cardHref("jadzia-dax", "card", { q: "jadzia & dax", printing: "p1" }), "https://example.com");
+    expect(url.pathname).toBe("/cards/jadzia-dax");
+    expect(url.searchParams.get("q")).toBe("jadzia & dax");
+    expect(url.searchParams.get("printing")).toBe("p1");
+  });
+});
