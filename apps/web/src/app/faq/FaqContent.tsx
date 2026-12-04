@@ -21,7 +21,7 @@ const faqs: FaqItem[] = [
         <div>
           <p className="font-semibold text-cream mb-1">1. Build your Want List</p>
           <p>
-            Click <strong className="text-cream">+</strong> on a card, or paste a deck list into{" "}
+            Click the <strong className="text-cream">heart</strong> on a card, or paste a deck list into{" "}
             <strong className="text-cream">Import a list</strong> — quantities like
             &ldquo;4x Counterspell&rdquo; are kept. Each card has a quantity, and starts on any
             printing so the optimiser can pick a cheaper version. To keep a particular one, choose
@@ -125,7 +125,7 @@ const faqs: FaqItem[] = [
         they&apos;re ordered: the cheapest listing is always the cheapest listing, and the code
         that decides that is{" "}
         <a
-          href="https://github.com/luperr/mtg-au-tracker"
+          href="https://github.com/cev-api/mtg-au-tracker"
           target="_blank"
           rel="noopener noreferrer"
           className="text-accent hover:underline"

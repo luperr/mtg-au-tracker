@@ -1,5 +1,8 @@
 export const revalidate = 3600;
 
+// Generate each card on its first visit, then serve it from the hourly ISR cache.
+export function generateStaticParams() { return []; }
+
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -11,6 +14,7 @@ import { CardBreadcrumb } from "@/app/CardBreadcrumb";
 import { Breadcrumb } from "@/app/Breadcrumb";
 import { defaultPrinting } from "@/lib/card-image";
 import { SITE_URL } from "@/lib/config";
+import { getPrintingNames } from "@/lib/printing-names";
 
 function sortPrintings(printings: PrintingWithPrices[]): PrintingWithPrices[] {
   return [...printings].sort((a, b) => {
@@ -83,16 +87,23 @@ export default async function CardPage({
   const card = await getCard(slug);
   if (!card) notFound();
 
-  // getCardPriceHistory is deliberately NOT awaited here. It is the only query on
-  // this route that reads price_history (19GB, monthly partitions) instead of
-  // card_listings, and on a cold cache it costs tens of seconds — measured at 58s
-  // for Sol Ring. Everything below renders from printings + card_listings, which is
-  // ~3ms warm, so the chart streams in afterwards rather than holding the page.
+  // Overall history streams separately and is cached with the card. Exact-printing
+  // history loads in the browser through its own cached endpoint after URL selection.
   const [rawPrintings, trend, audPerUsd] = await Promise.all([
     getPrintingsWithPrices(card.id),
     getCardTrend(card.id),
     getAudPerUsd(),
   ]);
+  // Alternate names are a property of the exact printing, not of the card. They now come from
+  // printings.flavor_name; the Scryfall lookup is only for rows an import hasn't filled yet,
+  // so the page still names reskins correctly before the first import after a migration.
+  const missingNames = [...new Set(rawPrintings.filter((p) => !p.displayName).map((p) => p.id.split("_")[0]))].sort();
+  if (missingNames.length) {
+    const names = await getPrintingNames(missingNames).catch(() => ({} as Record<string, string>));
+    for (const printing of rawPrintings) {
+      if (!printing.displayName) printing.displayName = names[printing.id.split("_")[0]];
+    }
+  }
 
   const printings = sortPrintings(rawPrintings);
 
@@ -144,14 +155,15 @@ export default async function CardPage({
         <CardBreadcrumb cardName={card!.name} />
       </Suspense>
       <CardDetailView
+        key={card.id}
         card={card!}
         cardSlug={slug}
         printings={printings}
         trend={trend}
         audPerUsd={audPerUsd}
         chart={
-          <Suspense key="price-chart" fallback={<PriceChartSkeleton />}>
-            <PriceChartSection cardId={card!.id} />
+          <Suspense fallback={<PriceChartSkeleton />}>
+            <PriceChartSection cardId={card!.id} printingId={null} />
           </Suspense>
         }
       />

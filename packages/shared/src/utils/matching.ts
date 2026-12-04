@@ -100,6 +100,7 @@ export function normalizeSetName(name: string): string {
 export function extractTreatment(title: string): string | undefined {
   const t = title.toLowerCase();
   // Check longer/more-specific patterns first to avoid prefix clashes.
+  if (/\bsilver[\s-]+scroll[\s-]+foil\b/.test(t)) return "silverscroll";
   if (/\bextended[\s-]?art\b/.test(t))  return "extendedart";
   if (/\bfull[\s-]?art\b/.test(t))      return "fullart";
   if (/\bshowcase\b/.test(t))           return "showcase";

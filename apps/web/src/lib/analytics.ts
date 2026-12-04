@@ -11,7 +11,7 @@
  */
 
 /** UI surface an event came from. `"search-v2"` is kept for continuity with older events. */
-export type Surface = "search-v2" | "card-detail" | "want-list";
+export type Surface = "search-v2" | "card-detail" | "want-list" | "set-browser";
 
 export type AnalyticsEvents = {
   /** A new search query rendered results — once per query, not per filter, sort or page. */

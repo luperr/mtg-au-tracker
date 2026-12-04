@@ -8,7 +8,8 @@ export function WantListBadge() {
   return (
     <a
       href="/want-list"
-      className="relative flex items-center gap-1.5 rounded-lg border border-subtle bg-muted px-3 py-1.5 text-xs font-medium text-cream-dim hover:text-cream hover:border-accent-border transition-colors sm:px-3 px-2"
+      aria-label="Want list"
+      className="relative flex h-11 items-center justify-center gap-1.5 sm:h-auto rounded-lg border border-subtle bg-muted px-3 py-1.5 text-xs font-medium text-cream-dim hover:text-cream hover:border-accent-border transition-colors sm:px-3 px-2"
     >
       {/* Mobile: filled heart with count inside */}
       <span className="relative sm:hidden text-price leading-none select-none" style={{ fontSize: "1.1rem" }}>

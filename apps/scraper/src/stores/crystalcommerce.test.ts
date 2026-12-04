@@ -125,8 +125,8 @@ describe("parseVariantDescription", () => {
     expect(parseVariantDescription("NM-Mint")).toEqual({ condition: "NM", language: "English" });
   });
 
-  it("rejects non-English variants", () => {
-    expect(parseVariantDescription("NM-Mint, Japanese")).toBeNull();
+  it("retains non-English variants", () => {
+    expect(parseVariantDescription("NM-Mint, Japanese")).toEqual({ condition: "NM", language: "Japanese" });
     expect(parseVariantDescription("")).toBeNull();
   });
 
@@ -230,7 +230,7 @@ describe("parseCategoryPage", () => {
     expect(cards[1].price).toBe("600.00");
   });
 
-  it("skips out-of-stock and non-English variants", () => {
+  it("skips out-of-stock rows and preserves each variant language", () => {
     const html = pageHtml(
       productHtml({
         title: "Agate Assault",
@@ -244,8 +244,9 @@ describe("parseCategoryPage", () => {
     );
 
     const cards = parseCategoryPage(html, baseUrl, "Fallback Set");
-    expect(cards).toHaveLength(1);
-    expect(cards[0].price).toBe("1.50");
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toMatchObject({ price: "12.00", language: "ja" });
+    expect(cards[1].price).toBe("1.50");
   });
 
   it("reads names containing quotes, which CrystalCommerce truncates in the title attribute", () => {
@@ -294,5 +295,17 @@ describe("setNameFromSlug", () => {
   it("titles the leaf segment", () => {
     expect(setNameFromSlug("magic_singles-standard-bloomburrow_variants")).toBe("Bloomburrow Variants");
     expect(setNameFromSlug("magic_singles-other_magic_sets-fbb")).toBe("Fbb");
+  });
+});
+
+
+describe("Japanese alternate-art regression", () => {
+  it("uses explicit artwork language despite the retailer's English stock label", () => {
+    const html = pageHtml(productHtml({ title: "Crop Rotation - Japanese Alternate Art", href: "/catalog/crop/723835",
+      variants: [{ desc: "NM-Mint, English", price: "AUD$ 33.17", category: "Secrets of Strixhaven Mystical Archive" }] }));
+    expect(parseCategoryPage(html, "https://example.test", "Fallback")[0]).toMatchObject({
+      rawName: "Crop Rotation", language: "ja", finish: "nonfoil", price: "33.17" });
+    expect(parseProductTitle("Crop Rotation - Silver Scroll Foil - Japanese Alternate Art")).toMatchObject({
+      cardName: "Crop Rotation", language: "ja", finish: "foil" });
   });
 });

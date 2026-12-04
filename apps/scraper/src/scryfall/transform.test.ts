@@ -35,9 +35,9 @@ describe("shouldImport", () => {
     expect(shouldImport(baseCard({ digital: true }))).toBe(false);
   });
 
-  it("returns false for non-English cards", () => {
-    expect(shouldImport(baseCard({ lang: "ja" }))).toBe(false);
-    expect(shouldImport(baseCard({ lang: "de" }))).toBe(false);
+  it("imports localized paper printings", () => {
+    expect(shouldImport(baseCard({ lang: "ja" }))).toBe(true);
+    expect(shouldImport(baseCard({ lang: "de" }))).toBe(true);
   });
 
   it("returns true for English", () => {
@@ -152,6 +152,13 @@ describe("transform — printingRows finishes", () => {
   it("sets usdPrice to null when price missing", () => {
     const { printingRows } = transform(baseCard({ finishes: ["nonfoil"], prices: {} }));
     expect(printingRows[0].usdPrice).toBeNull();
+  });
+
+  it("stores the printed name of a reskinned printing, and null for a normal one", () => {
+    const reskin = transform(baseCard({ name: "Empress Galina", flavor_name: "Empress Sato, Terran Tyrant" }));
+    expect(reskin.printingRows[0].flavorName).toBe("Empress Sato, Terran Tyrant");
+    expect(transform(baseCard()).printingRows[0].flavorName).toBeNull();
+    expect(transform(baseCard({ flavor_name: "   " })).printingRows[0].flavorName).toBeNull();
   });
 });
 

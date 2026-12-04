@@ -169,7 +169,7 @@ Tables:
   that does ~40 IOPS, and `store_prices` is rewritten by every scrape so it is cold
   every morning. Written by `refreshCardPrices()` / `refreshCardFacets()`; rebuildable
   at any time with `pnpm --filter @mtg-au/scraper refresh:card-aggregates`.
-- **`printings`** — One row per physical card version. ~141,656 rows. Has `card_id` FK, set code, foil flag, USD reference price, `released_at`.
+- **`printings`** — One row per physical card version. ~141,656 rows. Has `card_id` FK, set code, foil flag, USD reference price, `released_at`, `language`, and `flavor_name` (the name printed on a reskin, null for a normal printing).
 - **`stores`** — Australian retailers + eBay AU, including `flat_shipping_aud`. Seeded from `STORE_REGISTRY` (`apps/scraper/src/stores/stores.config.ts`).
 - **`store_prices`** — Current prices from stores/eBay. Overwritten each scrape run. **Writers
   only**: the scrapers and the eBay swap write here, and the web app never reads it.
@@ -351,13 +351,39 @@ repopulate run, which is where the "re-run to repopulate" advice came from.)
 ## apps/web — Next.js front-end
 
 ### Search page (`apps/web/src/app/page.tsx`)
-- `/` with no query is the landing page (search box + `LandingNotices`); a query under 3
+- `/` with no query is the landing page (search box + a stats line: scraped store count, cards
+  available, countdown to the next 5 AM store scrape); a query under 3
   characters gets a prompt; anything else renders search v2 below. There is no other search
   page and no toggle — the old card-grained results (`SearchResults.tsx`) were removed when v2
   became the only search. Roll back by pinning the previous image (`./scripts/deploy.sh main-<sha>`).
+  The stats line replaces the old notices strip (`LandingNotices`/`notices.ts`, deleted): its
+  hand-pinned promo line and auto-generated changelog line now live only on `/changelog`. The
+  countdown hour is mirrored in `lib/scrape-schedule.ts` — retime it with `SCRAPE_CRON_STORES`.
 - `/api/search` and `searchCards()` (the old denormalised-column search) survive only for the
   contact form's card lookup.
 - Drag-to-search: drag any Scryfall card image onto the app
+
+### Set catalogues (`apps/web/src/app/sets/`, `apps/web/src/lib/set-catalog.ts`, `set-catalogue-view.ts`)
+Browse Sets lists Scryfall sets grouped by parent, with type filters and release/name/size sort.
+Each `/sets/[code]` page is a checklist of the set: list or gallery view, three gallery densities
+(medium default), name/collector search, sorting by name, rarity, actual card colour, type or best
+price (store-scoped when a store is selected), and display preferences saved across sets.
+Catalogue entries are separate per collector number and finish; finish-level prices are sorted
+before pagination. Coverage and market statistics still count collector numbers once, taking the
+cheapest finish for each. `set-catalogue-entries.ts` builds stable finish keys shared by list and
+gallery rows, so links and wishlist hearts stay attached to their exact printing.
+- Coverage and the market overview are computed from `card_listings` for the set's collector
+  numbers only; `summarizeSetMarket()` (pure, unit-tested) sums the available prices and picks the
+  highest-price card and the fewest-seller card.
+- Market links carry `?printing=`: the printing is the one behind the cheapest in-stock offer for
+  that collector number, ordered by offer price then English then non-foil. That is what makes a
+  Japanese or alternate-art printing open its own version rather than the card page's default.
+  Ties keep the link of the card actually reported.
+- Entries show the name printed on them, with the oracle name beneath (see `cardNames()` below).
+  Search matches either name and the name sort uses the shown one, so a reskin is found and filed
+  under the name a collector reads.
+- `getScryfallChecklist()` caches the Scryfall checklist with request spacing and falls back to
+  tracked printings (coverage marked unverified) when Scryfall is unavailable.
 
 ### Search v2 (`apps/web/src/app/search-v2/`, `apps/web/src/lib/search-v2/`)
 Listing-grained search with a filter sidebar (store, set, condition, finish, treatment, price), sort and three views (`view=card|printing|listings`).
@@ -384,11 +410,13 @@ Listing-grained search with a filter sidebar (store, set, condition, finish, tre
 
 ### Card detail page (`apps/web/src/app/cards/[slug]/page.tsx`)
 - Two-column layout: sticky card image + info/table/chart
-- Market snapshot: Low / Scrymarket / High AUD, USD reference, trend badge
+- **A printing's own name leads.** Reskins (Star Trek, Godzilla, Jurassic World, Final Fantasy, Secret Lair) print their own name — Scryfall's `flavor_name`, stored on `printings.flavor_name` by the import — while the card keeps its oracle name. `cardNames()` (`lib/card-names.ts`) returns that pair; the card page titles the *selected* printing's name with the oracle name beneath, and the variants gallery, set catalogues, search results and want-list rows do the same. It is presentation only: ids, slugs, URLs, matching and aggregation stay on the oracle card. Search matches either name, and `import:flavor-names` backfills the column from Scryfall (`has:flavorname`) so it is populated without waiting for the nightly import. The want list asks `/api/cards/printing-names` for the names of the printings it is showing, because Optimise moves items between printings and a stored name would go stale. Where the column is still null (a migration before the first import) the card page falls back to `getPrintingNames`.
+- Card pages use hourly ISR (`revalidate = 3600`, empty `generateStaticParams` for on-demand generation). Never read `searchParams` on this server page: `PrintingParam` reads printing/stock in a small client Suspense boundary. The URL determines the selected printing once in `CardDetailView`, which passes scoped printings and a removable chip to the table. Invalid/stale printing IDs show a fallback notice. JSON-LD and the canonical describe the whole card.
+- Market snapshot: Low / High AUD, USD reference and trend badge; wishlist heart below it
 - Prices table: flat rows (printing × store), filter dropdowns, pagination
 - Set symbols: Scryfall SVGs tinted by rarity, `❖` fallback for missing
 - Row hover changes card image to that printing's art
-- Price history chart: area chart (overall) + line chart **per set** (not per printing — that is the grain `set_card_daily` holds). Streamed behind `<Suspense>` via `PriceChartSection.tsx`
+- Price history chart: an exact printing selection loads its own daily minimum sell prices from `price_history`, preserving the finish suffix. Without a selection, area chart (overall) + line chart **per set** use `set_card_daily`, streamed behind `<Suspense>` via `PriceChartSection.tsx` and cached with the page. Selected history loads separately in `PrintingPriceHistory` from `/api/cards/price-history`, hourly cached by card ID and full printing ID with ownership validation. Loading/errors never substitute overall prices for a selected printing.
 
 ### Want List (`apps/web/src/app/want-list/WantListView.tsx`)
 - Route: `/want-list`, context: `src/app/WantListContext.tsx`, badge: `src/app/WantListBadge.tsx`
@@ -795,8 +823,10 @@ Consequences worth remembering:
   `store_prices` (3ms warm) and the chart arrives behind a `<Suspense>` boundary
   (`PriceChartSection.tsx`), so a slow history query can never again hold the whole page.
 - **Anything new that needs per-set history should extend this table, not re-query
-  `price_history`.** There are no live `price_history` scans left in the web app — the last
-  one, `getSymbioticMovers()`, went with the /sets removal. Keep it that way.
+  `price_history`.** The exact-printing chart is the narrow exception: it probes the
+  `printing_id` indexes for one ID including its finish, guarded by card ownership.
+  Measured for Riker #519 foil: 20 raw rows, 15ms execution. Never expand this query
+  to all printings of a card; retain `set_card_daily` for the overall/per-set view.
 
 ---
 

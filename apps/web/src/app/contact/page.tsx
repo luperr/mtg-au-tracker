@@ -23,7 +23,7 @@ export default function ContactPage() {
         Response times vary — this is a solo side project. If you have a GitHub account you can
         also{" "}
         <a
-          href="https://github.com/luperr/mtg-au-tracker/issues"
+          href="https://github.com/cev-api/mtg-au-tracker/issues"
           target="_blank"
           rel="noopener noreferrer"
           className="text-accent hover:underline"

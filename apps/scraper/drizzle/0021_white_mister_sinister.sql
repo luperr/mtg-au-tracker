@@ -1,0 +1,1 @@
+ALTER TABLE "printings" ADD COLUMN "language" text DEFAULT 'en' NOT NULL;

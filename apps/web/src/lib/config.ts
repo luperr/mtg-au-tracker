@@ -105,7 +105,7 @@ export const MTG_CARD_ASPECT_RATIO = "63/88";
 
 // ── Domains & external URLs ──────────────────────────────────────────────────
 
-export const SITE_URL = "https://scrymarket.au";
+export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://scrymarket.au";
 export const ANALYTICS_SCRIPT_URL = "https://umami.scrymarket.au/script.js";
 export const ANALYTICS_WEBSITE_ID = "ba5a4121-875c-4ad2-a05e-dbab6b207c03";
 /** Hosts allowed to report to Umami. Anything else — dev, a contributor's branch — sends nothing. */
@@ -142,5 +142,5 @@ export const EBAY_AFFILIATE_TOOL_ID = "10001";
 
 // ── GitHub issue creation ────────────────────────────────────────────────────
 
-export const GITHUB_REPO_OWNER = "luperr";
+export const GITHUB_REPO_OWNER = "cev-api";
 export const GITHUB_REPO_NAME = "mtg-au-tracker";

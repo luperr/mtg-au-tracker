@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { CardSearchInput } from "./CardSearchInput";
 import { SearchPendingBar, Spinner, useSearchSubmit } from "./useSearchSubmit";
 
 /**
@@ -13,6 +14,7 @@ import { SearchPendingBar, Spinner, useSearchSubmit } from "./useSearchSubmit";
  */
 export function LandingSearchForm() {
   const input = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("");
   const { submit, pending } = useSearchSubmit();
 
   useEffect(() => {
@@ -28,7 +30,7 @@ export function LandingSearchForm() {
     <form method="GET" action="/" role="search" onSubmit={handleSubmit}>
       <SearchPendingBar active={pending} />
       <div className="flex gap-2">
-        <input
+        <CardSearchInput
           ref={input}
           type="text"
           name="q"
@@ -36,7 +38,11 @@ export function LandingSearchForm() {
           aria-busy={pending}
           aria-label="Search cards by name"
           placeholder="Search cards by name…"
-          className="flex-1 min-w-0 rounded-lg border border-subtle bg-muted px-4 py-3 text-cream placeholder-cream-dim/50 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+          value={query}
+          onValueChange={setQuery}
+          onSelect={(name) => { setQuery(name); submit(name); }}
+          wrapperClassName="min-w-0 flex-1"
+          className="w-full rounded-lg border border-subtle bg-muted px-4 py-3 text-cream placeholder-cream-dim/50 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
         />
         <button
           type="submit"

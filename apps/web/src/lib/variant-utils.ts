@@ -6,7 +6,10 @@ export type VariantTag =
   | "borderless-foil"
   | "showcase"
   | "extendedart"
-  | "fullart";
+  | "fullart"
+  | "showcase-foil" | "showcase-etched" | "extendedart-foil" | "extendedart-etched"
+  | "fullart-foil" | "fullart-etched" | "borderless-etched"
+  | "alternate-name" | "alternate-name-foil" | "alternate-name-etched";
 
 export const VARIANT_LABELS: Record<VariantTag, string> = {
   standard:        "Standard",
@@ -17,47 +20,42 @@ export const VARIANT_LABELS: Record<VariantTag, string> = {
   showcase:        "Showcase",
   extendedart:     "Extended Art",
   fullart:         "Full Art",
+  "showcase-foil": "Showcase Foil", "showcase-etched": "Showcase Etched Foil",
+  "extendedart-foil": "Extended Art Foil", "extendedart-etched": "Extended Art Etched Foil",
+  "fullart-foil": "Full Art Foil", "fullart-etched": "Full Art Etched Foil",
+  "borderless-etched": "Borderless Etched Foil",
+  "alternate-name": "Alternate Name", "alternate-name-foil": "Alternate Name Foil", "alternate-name-etched": "Alternate Name Etched Foil",
 };
 
 export const VARIANT_ORDER: VariantTag[] = [
   "standard", "foil", "etched", "borderless", "borderless-foil",
-  "showcase", "extendedart", "fullart",
+  "showcase", "showcase-foil", "showcase-etched", "extendedart", "extendedart-foil", "extendedart-etched",
+  "fullart", "fullart-foil", "fullart-etched", "borderless-etched",
+  "alternate-name", "alternate-name-foil", "alternate-name-etched",
 ];
 
 type VariantSource = {
+  displayName?: string;
   finish: string;
   borderColor: string | null | undefined;
   frameEffects: string[];
 };
 
 export function getVariantTags(p: VariantSource): Set<VariantTag> {
-  const tags = new Set<VariantTag>();
-  const isBorderless = p.borderColor === "borderless";
-  const isSpecialFrame =
-    p.frameEffects.includes("showcase") ||
-    p.frameEffects.includes("extendedart") ||
-    p.frameEffects.includes("fullart");
-
-  if (p.frameEffects.includes("showcase"))    tags.add("showcase");
-  if (p.frameEffects.includes("extendedart")) tags.add("extendedart");
-  if (p.frameEffects.includes("fullart"))     tags.add("fullart");
-  if (isBorderless && p.finish !== "nonfoil") tags.add("borderless-foil");
-  else if (isBorderless)                      tags.add("borderless");
-  if (p.finish === "etched")                  tags.add("etched");
-  if (p.finish === "foil" && !isBorderless && !isSpecialFrame)    tags.add("foil");
-  if (p.finish === "nonfoil" && !isBorderless && !isSpecialFrame) tags.add("standard");
-  return tags;
+  const treatments: VariantTag[] = [];
+  if (p.displayName) treatments.push("alternate-name");
+  if (p.borderColor === "borderless") treatments.push("borderless");
+  if (p.frameEffects.includes("showcase")) treatments.push("showcase");
+  if (p.frameEffects.includes("extendedart")) treatments.push("extendedart");
+  if (p.frameEffects.includes("fullart")) treatments.push("fullart");
+  if (!treatments.length) return new Set([p.finish === "etched" ? "etched" : p.finish === "foil" ? "foil" : "standard"]);
+  return new Set(treatments.map((treatment) =>
+    (p.finish === "nonfoil" ? treatment : treatment + "-" + p.finish) as VariantTag));
 }
 
 export function variantBadge(p: VariantSource): string | null {
-  const tags = getVariantTags(p);
-  if (tags.has("borderless-foil")) return "Borderless Foil";
-  if (tags.has("borderless"))      return "Borderless";
-  if (tags.has("etched"))          return "Etched";
-  if (tags.has("showcase"))        return p.finish !== "nonfoil" ? "Showcase Foil" : "Showcase";
-  if (tags.has("extendedart"))     return p.finish !== "nonfoil" ? "Extended Art Foil" : "Extended Art";
-  if (tags.has("fullart"))         return p.finish !== "nonfoil" ? "Full Art Foil" : "Full Art";
-  return null; // standard and foil shown via other UI cues
+  const tag = [...getVariantTags(p)][0];
+  return tag === "standard" ? null : VARIANT_LABELS[tag];
 }
 
 type LenientVariantSource = {

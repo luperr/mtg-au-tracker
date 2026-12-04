@@ -54,6 +54,7 @@ export type CardRow = {
 };
 
 export type PrintingRow = {
+  language?: string;
   id: string;
   set_code: string;
   set_name: string;
@@ -68,6 +69,7 @@ export type PrintingRow = {
   scryfall_uri: string;
   usd_price: string | null;
   released_at: string | null;
+  flavor_name: string | null;
   store_id: string | null;
   store_name: string | null;
   price_aud: string | null;
@@ -96,11 +98,14 @@ export type StoreRow = {
 };
 
 export type PrintingWithPrices = {
+  /** The printing's own name when it is a reskin (Scryfall's flavor_name). */
+  displayName?: string;
   id: string;
   setCode: string;
   setName: string;
   collectorNumber: string;
   rarity: string;
+  language?: string;
   isFoil: boolean;
   finish: "nonfoil" | "foil" | "etched";
   borderColor: string | null;
@@ -316,6 +321,21 @@ export async function getStores(): Promise<StoreRow[]> {
   `;
 }
 
+/**
+ * Cards with at least one in-stock sell listing somewhere — what the landing page shows
+ * as "cards available". refreshCardPrices() nulls cheapest_price_aud for a card no store
+ * stocks, so the predicate is the availability test, and cards_cheapest_price_idx is a
+ * partial index on exactly this, keeping it an index-only count rather than a table scan.
+ */
+export async function getAvailableCardCount(): Promise<number> {
+  const [row] = await sql<{ count: number }[]>`
+    SELECT COUNT(*)::int AS count
+    FROM cards
+    WHERE cheapest_price_aud IS NOT NULL
+  `;
+  return row?.count ?? 0;
+}
+
 export async function getCardSlugsForSitemap(): Promise<{ slug: string; updated_at: Date }[]> {
   return sql<{ slug: string; updated_at: Date }[]>`
     SELECT slug, updated_at
@@ -334,7 +354,9 @@ export async function getPrintingsWithPrices(
       p.set_code,
       p.set_name,
       p.collector_number,
+      p.flavor_name,
       p.rarity,
+      p.language,
       p.is_foil,
       p.finish,
       p.border_color,
@@ -367,7 +389,9 @@ export async function getPrintingsWithPrices(
         setCode: row.set_code,
         setName: row.set_name,
         collectorNumber: row.collector_number,
+        displayName: row.flavor_name ?? undefined,
         rarity: row.rarity,
+        language: row.language ?? "en",
         isFoil: row.is_foil,
         finish: (row.finish as "nonfoil" | "foil" | "etched") ?? (row.is_foil ? "foil" : "nonfoil"),
         borderColor: row.border_color ?? null,

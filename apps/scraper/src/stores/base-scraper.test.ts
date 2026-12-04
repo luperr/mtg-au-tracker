@@ -23,6 +23,7 @@ function mockFetchOnce(status: number, body: string) {
     vi.fn().mockResolvedValue({
       status,
       ok: status >= 200 && status < 300,
+      headers: new Headers(),
       text: () => Promise.resolve(body),
     }),
   );
@@ -33,6 +34,14 @@ afterEach(() => {
 });
 
 describe("BaseScraper.fetchJsonPlain", () => {
+  it("captures a numeric Retry-After on a throttled request", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("Too Many Requests", {
+      status: 429, headers: { "Retry-After": "3" },
+    })));
+    await expect(new TestScraper().fetchJsonPlainForTest("https://example.com"))
+      .rejects.toMatchObject({ status: 429, retryAfterMs: 3000 });
+  });
+
   it("parses and returns JSON on a successful response", async () => {
     mockFetchOnce(200, JSON.stringify({ products: [] }));
     const scraper = new TestScraper();
