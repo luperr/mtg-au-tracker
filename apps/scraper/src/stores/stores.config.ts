@@ -278,6 +278,16 @@ export function shopifyStores(): ShopifyStoreConfig[] {
   ).map((s) => ({ id: s.id, baseUrl: s.baseUrl, ...s.shopify }));
 }
 
+/**
+ * A registered store's base URL, without a trailing slash. For the bespoke scrapers
+ * (MTG Mate, Cardtastic, Grand J Games), so the URL lives only in STORE_REGISTRY.
+ */
+export function storeBaseUrl(id: string): string {
+  const store = STORE_REGISTRY.find((s) => s.id === id);
+  if (!store) throw new Error(`No store "${id}" in STORE_REGISTRY`);
+  return store.baseUrl.replace(/\/+$/, "");
+}
+
 /** Registry entries that are scraped via the generic CrystalCommerce scraper. Disabled stores excluded — see shopifyStores(). */
 export function crystalCommerceStores(): CrystalCommerceStoreConfig[] {
   return STORE_REGISTRY.filter(

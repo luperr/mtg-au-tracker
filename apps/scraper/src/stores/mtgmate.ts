@@ -31,9 +31,11 @@
 import { type ScrapedCard, normaliseCondition } from "@mtg-au/shared";
 import { BaseScraper } from "./base-scraper.js";
 import { logger } from "../lib/logger.js";
-import { MTGMATE_BASE_URL, MTGMATE_CONCURRENCY, MTGMATE_FULL_SCAN_DAYS } from "../lib/config.js";
+import { MTGMATE_CONCURRENCY, MTGMATE_FULL_SCAN_DAYS } from "../lib/config.js";
+import { storeBaseUrl } from "./stores.config.js";
 import { ProbeCache } from "../lib/probe-cache.js";
 
+const MTGMATE_BASE_URL = storeBaseUrl("mtg_mate");
 const log = logger.child({ component: "mtgmate" });
 
 // Cache for known-good set codes. Avoids probing ~697 codes daily when only ~100 have data.

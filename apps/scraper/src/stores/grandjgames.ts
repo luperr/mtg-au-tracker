@@ -27,10 +27,12 @@ import { BaseScraper, ChallengeDetectedError } from "./base-scraper.js";
 import { ART_CARD } from "../matching/card-matcher.js";
 import { logger } from "../lib/logger.js";
 import { finishFromText, parsePrice, unpadCollector } from "../lib/utils.js";
-import { GRANDJ_BASE_URL, GRANDJ_MAX_FAILED_PAGES, GRANDJ_MAX_PAGES, GRANDJ_PAGE_SIZE } from "../lib/config.js";
+import { GRANDJ_MAX_FAILED_PAGES, GRANDJ_MAX_PAGES, GRANDJ_PAGE_SIZE } from "../lib/config.js";
+import { storeBaseUrl } from "./stores.config.js";
 
 const log = logger.child({ component: "grandjgames" });
 
+const GRANDJ_BASE_URL = storeBaseUrl("grand_j_games");
 const SINGLES_PATH = "/tcgs/magic-the-gathering/magic-the-gathering-singles/";
 
 /** Sort orders walked over the singles category. Each reaches a different 10,000. */

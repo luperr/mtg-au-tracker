@@ -29,7 +29,9 @@ import * as cheerio from "cheerio";
 import type { ScrapedCard } from "@mtg-au/shared";
 import { BaseScraper } from "./base-scraper.js";
 import { logger } from "../lib/logger.js";
-import { CARDTASTIC_BASE_URL } from "../lib/config.js";
+import { storeBaseUrl } from "./stores.config.js";
+
+const CARDTASTIC_BASE_URL = storeBaseUrl("cardtastic");
 
 const log = logger.child({ component: "cardtastic" });
 

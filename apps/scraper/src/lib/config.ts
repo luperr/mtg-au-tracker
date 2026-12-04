@@ -168,19 +168,12 @@ export const HTTP_RETRY_BACKOFF_MS = [2_000, 6_000];
 
 // ── MTG Mate ─────────────────────────────────────────────────────────────────
 
-export const MTGMATE_BASE_URL = "https://www.mtgmate.com.au";
 export const MTGMATE_CONCURRENCY = 3;
 
 /** Days between full re-probes of every set code (vs. only those known to be valid). */
 export const MTGMATE_FULL_SCAN_DAYS = positiveIntEnv("MTGMATE_FULL_SCAN_DAYS", 7);
 
-// ── Cardtastic ───────────────────────────────────────────────────────────────
-
-export const CARDTASTIC_BASE_URL = "https://www.cardtastic.com.au";
-
 // ── Grand J Games ────────────────────────────────────────────────────────────
-
-export const GRANDJ_BASE_URL = "https://grandjgames.com";
 
 /** The largest size in the store's own per-page menu. Fewer requests than its default of 40. */
 export const GRANDJ_PAGE_SIZE = 100;

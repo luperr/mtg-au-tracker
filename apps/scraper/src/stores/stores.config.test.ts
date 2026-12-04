@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { STORE_REGISTRY, shopifyStores, crystalCommerceStores } from "./stores.config.js";
+import { STORE_REGISTRY, shopifyStores, crystalCommerceStores, storeBaseUrl } from "./stores.config.js";
 
 describe("stores.config", () => {
   it("has unique store ids", () => {
@@ -24,5 +24,16 @@ describe("stores.config", () => {
     const listed = new Set([...shopifyStores(), ...crystalCommerceStores()].map((s) => s.id));
     const expected = STORE_REGISTRY.filter((s) => s.scraperEnabled && (s.shopify ?? s.crystalCommerce));
     for (const store of expected) expect(listed.has(store.id)).toBe(true);
+  });
+});
+
+describe("storeBaseUrl", () => {
+  it("reads the registry, without a trailing slash", () => {
+    expect(storeBaseUrl("grand_j_games")).toBe("https://grandjgames.com");
+    expect(storeBaseUrl("cherry_collectables")).toBe("https://www.cherrycollectables.com.au");
+  });
+
+  it("throws for an unregistered store rather than building relative URLs", () => {
+    expect(() => storeBaseUrl("no_such_store")).toThrow("no_such_store");
   });
 });
