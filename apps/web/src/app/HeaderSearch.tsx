@@ -40,7 +40,7 @@ export function HeaderSearch() {
           aria-busy={pending}
           aria-label="Search cards"
           placeholder="Search cards…"
-          className="w-full rounded-lg border border-subtle bg-muted px-3 py-2 sm:py-1.5 pr-8 text-sm text-cream placeholder:text-cream-dim/40 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+          className="h-11 sm:h-auto w-full rounded-lg border border-subtle bg-muted px-3 py-2 sm:py-1.5 pr-8 text-sm text-cream placeholder:text-cream-dim/40 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
         />
         <button
           type="submit"

@@ -200,20 +200,22 @@ export function CardDetailView({
             )}
           </div>
 
-          <div className="flex shrink-0 flex-col items-end gap-3 self-end sm:self-start">
+          <div className="flex w-full shrink-0 items-center gap-3 sm:w-auto sm:flex-col sm:items-end sm:self-start">
             {snapshot && (
-              <div className="sm:shrink-0 rounded-lg border border-subtle bg-surface px-4 py-2.5">
+              <div className="flex-1 sm:flex-none sm:shrink-0 rounded-lg border border-subtle bg-surface px-4 py-2.5">
                 {/* Top row: USD ref price + trend badge */}
-                <div className="flex items-center justify-between gap-3 mb-2">
-                  {snapshot.usd != null ? (
-                    <span className="text-xs text-cream-dim/50" title={`US$${snapshot.usd.toFixed(2)} × ${audPerUsd.toFixed(4)}`}>
-                      {fmtAUD(snapshot.usd * audPerUsd)} <span className="text-[10px]">USD ref</span>
-                    </span>
-                  ) : <span />}
-                  <TrendBadge trend={trend} />
-                </div>
+                {(snapshot.usd != null || trend) && (
+                  <div className="flex items-center justify-between gap-3 mb-2">
+                    {snapshot.usd != null ? (
+                      <span className="text-xs text-cream-dim/50" title={`US$${snapshot.usd.toFixed(2)} × ${audPerUsd.toFixed(4)}`}>
+                        {fmtAUD(snapshot.usd * audPerUsd)} <span className="text-[10px]">USD ref</span>
+                      </span>
+                    ) : <span />}
+                    <TrendBadge trend={trend} />
+                  </div>
+                )}
                 {/* Price row */}
-                <div className="flex gap-4 text-xs">
+                <div className="flex justify-around gap-4 text-xs sm:justify-start">
                   <div className="text-center">
                     <div className="text-cream-dim/60 mb-0.5">Low</div>
                     <div className="text-green-400 font-semibold">{fmtAUD(snapshot.low)}</div>
@@ -228,7 +230,7 @@ export function CardDetailView({
             <button type="button" onClick={toggleWanted} disabled={!printings.length} aria-pressed={Boolean(wanted)}
               aria-label={wanted ? "Remove from want list" : "Add to want list"}
               title={wanted ? "Remove from want list" : "Add to want list"}
-              className="w-11 h-11 rounded-full border border-subtle bg-surface text-cream shadow-lg flex items-center justify-center hover:text-price focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+              className="w-11 h-11 shrink-0 rounded-full border border-subtle bg-surface text-cream shadow-lg flex items-center justify-center hover:text-price focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
               <svg viewBox="0 0 24 24" width="24" height="24" fill={wanted ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" />
               </svg>
