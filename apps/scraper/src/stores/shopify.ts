@@ -90,6 +90,7 @@ interface ParsedVariant {
 
 const FOIL_KEYWORDS = ["foil", "etched", "galaxy foil", "gilded foil", "surge foil", "rainbow foil", "textured foil"];
 const NON_FOIL_KEYWORDS = ["non-foil", "nonfoil", "non foil", "regular"];
+const FINISH_ONLY_TITLES = new Set([...FOIL_KEYWORDS, ...NON_FOIL_KEYWORDS]);
 const CONDITION_AXES = ["condition", "conditions"];
 const FOIL_AXES = ["finish", "foil", "treatment", "printing"];
 
@@ -129,8 +130,16 @@ function parseVariant(variant: ShopifyVariant, options: ShopifyOption[]): Parsed
       return { condition: "NM", isFoil: false, finish: "nonfoil" };
     }
     const parts = variant.title.split(/\s*\/\s*/);
-    if (parts.length >= 1) conditionRaw = parts[0];
-    if (parts.length >= 2) foilRaw = parts[1].toLowerCase();
+    // A lone finish with no condition ("Non-Foil", "Foil", "Surge Foil") is a store
+    // that lists only NM and varies by finish alone — The Games District since
+    // Dec 2026. Read as a condition it matches nothing, and every variant is dropped
+    // as not-NM. Exact match only, so "Lightly Played Foil" still isn't taken as NM.
+    if (parts.length === 1 && FINISH_ONLY_TITLES.has(parts[0].toLowerCase())) {
+      foilRaw = parts[0].toLowerCase();
+    } else {
+      if (parts.length >= 1) conditionRaw = parts[0];
+      if (parts.length >= 2) foilRaw = parts[1].toLowerCase();
+    }
   }
 
   // Some stores encode foil in the condition string: "Near Mint Foil"
@@ -280,7 +289,13 @@ export function mapProduct(product: ShopifyProduct, config: ShopifyStoreConfig):
     const { condition, isFoil: variantFoil, finish: variantFinish } = parseVariant(variant, product.options);
     if (condition !== "NM") continue;
 
-    const isFoil = titleFoil ?? (skuFoil ?? tagFoil ?? variantFoil);
+    // skuFoil comes from the first variant's SKU. Re-read it per variant: a product
+    // can hold both finishes (The Games District lists NF and FO variants under one
+    // product), and the first variant's finish would otherwise stamp them all.
+    // Only where the standard parser found a SKU finish at all, so dialect stores
+    // with opaque SKUs are untouched.
+    const variantSkuFoil = skuFoil === null ? null : (parseSkuData(variant.sku).isFoil ?? skuFoil);
+    const isFoil = titleFoil ?? (variantSkuFoil ?? tagFoil ?? variantFoil);
     // For all-in-title stores, etched finish is declared in the title via
     // "(Foil Etched)" treatment rather than a variant option.
     const titleEtched = config.titleFormat === "all-in-title" &&

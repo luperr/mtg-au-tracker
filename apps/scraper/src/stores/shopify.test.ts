@@ -114,6 +114,50 @@ describe("mapProduct — Arcane Alfred titles", () => {
   });
 });
 
+// ─── mapProduct — The Games District (finish-only variants, no condition axis) ─
+
+const tgdConfig: ShopifyStoreConfig = {
+  id: "the_games_district",
+  baseUrl: "https://thegamesdistrict.com",
+  collectionHandle: "mtg-singles",
+};
+
+function tgdProduct(variants: Array<[title: string, sku: string]>) {
+  return {
+    id: 1,
+    title: "Hide on the Ceiling (Marvel's Spider-Man)(SPM-32)(R)",
+    handle: "hide-on-the-ceiling",
+    product_type: "MTG Single",
+    tags: ["MTG", "Rarity: Rare", "Set: SPM"],
+    options: [{ name: "Title", values: variants.map(([title]) => title) }],
+    variants: variants.map(([title, sku], i) => ({
+      id: i, title, price: "1.20", sku, available: true, inventory_quantity: 0,
+      option1: title, option2: null, option3: null,
+    })),
+  };
+}
+
+describe("mapProduct — The Games District finish-only variants", () => {
+  // The store dropped its condition axis: every variant was read as condition
+  // "Non-Foil" / "Foil", failed the NM filter, and the store scraped 0 cards.
+  it("reads a lone finish as the finish and lists it as NM", () => {
+    const cards = mapProduct(tgdProduct([
+      ["Non-Foil", "SPM-32-EN-NF-1"],
+      ["Foil", "SPM-32-EN-FO-1"],
+      ["Surge Foil", "SPM-32-EN-FO-1"],
+    ]), tgdConfig);
+    expect(cards.map((c) => [c.setCode, c.collectorNumber, c.condition, c.finish])).toEqual([
+      ["spm", "32", "NM", "nonfoil"],
+      ["spm", "32", "NM", "foil"],
+      ["spm", "32", "NM", "foil"],
+    ]);
+  });
+
+  it("still drops a played variant whose title carries a foil suffix", () => {
+    expect(mapProduct(tgdProduct([["Lightly Played Foil", "SPM-32-EN-FO-2"]]), tgdConfig)).toEqual([]);
+  });
+});
+
 // ─── mapProduct — Mega Games title parsing (exercises the standard-dialect
 // dispatch path end-to-end, including tag/SKU foil resolution) ───────────────
 

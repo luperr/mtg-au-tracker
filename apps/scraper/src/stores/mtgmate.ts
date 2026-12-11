@@ -128,14 +128,19 @@ export class MtgMateScraper extends BaseScraper {
     const allCodes = parseSetCodes(setsHtml);
 
     if (allCodes.length === 0) {
-      log.warn("No set codes found on /magic_sets");
+      // Usually a Cloudflare interstitial the headless browser didn't clear — the
+      // title says which, so log it rather than leave a bare "0 cards".
+      const title = setsHtml.match(/<title>([^<]*)/i)?.[1]?.trim() ?? null;
+      log.error({ page_title: title, bytes: setsHtml.length }, "No set codes found on /magic_sets");
       return;
     }
 
     const cache = new ProbeCache({ key: CACHE_KEY, fullScanIntervalDays: MTGMATE_FULL_SCAN_DAYS });
     await cache.load();
 
-    const isFullScan = cache.needsFullScan();
+    // An empty cache means the last full scan found nothing, so probing only the
+    // cached codes would yield nothing until the next weekly scan. Rescan instead.
+    const isFullScan = cache.needsFullScan() || cache.getValidKeys().length === 0;
     const codes = isFullScan ? allCodes : cache.getValidKeys();
 
     log.info(
@@ -175,7 +180,14 @@ export class MtgMateScraper extends BaseScraper {
       }
     }
 
-    if (isFullScan) {
+    if (isFullScan && withData === 0) {
+      // Every probe 404'd or came back empty: MTG Mate misbehaving, not ~700 sets
+      // gone at once. Saving that would blank a week of daily runs, so keep the old cache.
+      log.error(
+        { sets_probed: codes.length, sets_failed: failed },
+        "MTG Mate full scan found no sets with data — keeping the previous set code cache",
+      );
+    } else if (isFullScan) {
       await cache.save(validCodes);
       log.info({ valid_codes_cached: validCodes.length }, "MTG Mate set code cache updated");
     }
