@@ -272,6 +272,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     logoUrl: "https://eternalmagic.cc/cdn/shop/files/EM_logo-long_0efec138-fab7-44ec-bc7e-5ff8fcb01efe_1396x630.png?v=1758034765",
     flatShippingAud: 6.0, shopify: { collectionHandle: "mtg-singles-instock" },
   },
+  {
+    // Quoted at checkout; free over $200 (policy, Dec 2026). $6 is an estimate.
+    id: "fabled_games", name: "Fabled Games", baseUrl: "https://fabledgames.store", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.0, shopify: { collectionHandle: "magic-the-gathering-singles" },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
