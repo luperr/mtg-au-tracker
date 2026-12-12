@@ -50,6 +50,8 @@ export function WantListProvider({ children }: { children: React.ReactNode }) {
             storeId,
             cardSlug: item.cardSlug ?? null,
             shippingAud: item.shippingAud ?? null,
+            condition: item.condition ?? null,
+            url: item.url ?? null,
           };
         }));
       }
