@@ -1,7 +1,7 @@
 /**
  * Run a single store scraper by ID.
  * Usage: tsx src/stores/run-store.ts <store_id>
- * Example: pnpm --filter @mtg-au/scraper scrape:goodgames
+ * Example: pnpm --filter @mtg-au/scraper scrape:store good_games
  */
 
 import { fileURLToPath } from "url";

@@ -648,7 +648,7 @@ Any AU MTG store running Shopify can be added with a config change only — no n
    ```
    This one entry drives the scraper (via `shopifyStores()`), the DB seed, and the web app's shipping fallback — no other files to edit.
 2. Seed the DB: `docker compose run --rm scraper pnpm --filter @mtg-au/scraper seed`
-3. Test: `docker compose run --rm scraper pnpm --filter @mtg-au/scraper scrape:stores`
+3. Test: `docker compose run --rm scraper pnpm --filter @mtg-au/scraper scrape:store store_id`
 
 To find the collection handle, browse to `/collections.json` on the store's domain and look for the MTG singles collection slug.
 
