@@ -24,7 +24,7 @@ export const MAX_LANDING_NOTICES = 3;
 const SUMMARY_MAX_CHARS = 48;
 
 /** Hand-written lines, in display order. The latest-changelog line is appended after them. */
-export const PINNED_NOTICES: Notice[] = [
+const PINNED_NOTICES: Notice[] = [
   { marker: "new", text: "advanced search is now the default", until: "2026-12-07" },
   { marker: "star", text: "got any feedback?", link: { label: "reach out", href: "/contact" } },
 ];

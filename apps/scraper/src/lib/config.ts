@@ -17,7 +17,7 @@
  * store's prices have already been deleted. Fail back to the default loudly
  * instead.
  */
-export function positiveIntEnv(name: string, fallback: number): number {
+function positiveIntEnv(name: string, fallback: number): number {
   const raw = process.env[name];
   if (raw === undefined || raw.trim() === "") return fallback;
 
@@ -39,7 +39,7 @@ export function positiveIntEnv(name: string, fallback: number): number {
  * `${USER_AGENT:-}` when .env doesn't set it — overrides the default with "".
  * For USER_AGENT that means scraping with no User-Agent header at all.
  */
-export function stringEnv(name: string, fallback: string): string {
+function stringEnv(name: string, fallback: string): string {
   const raw = process.env[name];
   return raw === undefined || raw.trim() === "" ? fallback : raw;
 }
