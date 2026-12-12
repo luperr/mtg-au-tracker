@@ -116,9 +116,9 @@ async function getCardsToSearch(): Promise<CardToSearch[]> {
 }
 
 /** Upsert the search log entry for a card (insert or update on conflict). */
-async function upsertSearchLog(cardName: string, resultCount: number): Promise<void> {
+async function upsertSearchLog(tx: Tx, cardName: string, resultCount: number): Promise<void> {
   const today = todayISO();
-  await db
+  await tx
     .insert(schema.ebaySearchLog)
     .values({ cardName, lastSearchedAt: today, lastResultCount: resultCount })
     .onConflictDoUpdate({
@@ -130,6 +130,7 @@ async function upsertSearchLog(cardName: string, resultCount: number): Promise<v
 // ── Batch types ───────────────────────────────────────────────────────────────
 
 type PriceRow = typeof schema.storePrices.$inferInsert;
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type HistoryRow = typeof schema.priceHistory.$inferInsert;
 type UnmatchedRow = typeof schema.unmatchedCards.$inferInsert;
 
@@ -153,7 +154,7 @@ async function flushAll(batches: Batches): Promise<void> {
  * Atomically replace all eBay store_prices for a card with fresh data.
  * DELETE + INSERT run in a single transaction so readers never see a zero-price window.
  */
-async function atomicSwapCardPrices(cardName: string, prices: PriceRow[]): Promise<void> {
+async function atomicSwapCardPrices(cardName: string, prices: PriceRow[], resultCount: number): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.execute(sql`
       DELETE FROM store_prices
@@ -167,6 +168,9 @@ async function atomicSwapCardPrices(cardName: string, prices: PriceRow[]): Promi
     if (prices.length > 0) {
       await tx.insert(schema.storePrices).values(prices);
     }
+    // In the same transaction: one commit per card instead of two, and a card's
+    // prices and its "searched today" mark land (or roll back) together.
+    await upsertSearchLog(tx, cardName, resultCount);
   });
 }
 
@@ -298,16 +302,15 @@ export async function runEbayImport(): Promise<void> {
           await flushAll(batches);
         }
       }
-      // Atomically replace stale prices with fresh ones — no zero-price window
-      await atomicSwapCardPrices(cardName, cardPrices);
+      // Atomically replace stale prices with fresh ones — no zero-price window —
+      // and log the search, whatever the result count (zero included).
+      await atomicSwapCardPrices(cardName, cardPrices, rawCount);
     } catch (err) {
       log.error({ err, card_name: cardName }, "Error searching card");
-      // Don't update search log on error — retry on next run
+      // No search log on error, so the card is retried on the next run
       continue;
     }
 
-    // Update search log regardless of result count (including zero)
-    await upsertSearchLog(cardName, rawCount);
     stats.cardSearches++;
     if (rawCount === 0) stats.zeroResultCards++;
   }
