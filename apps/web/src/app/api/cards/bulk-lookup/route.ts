@@ -84,23 +84,24 @@ function rowToResult(inputName: string, qty: number, row: ResultRow): BulkLookup
 
 // ── Lookup helpers ────────────────────────────────────────────────────────────
 
-/** Exact match via set code + collector number — the specific printing */
-async function lookupBySetCollector(
-  inputName: string,
-  qty: number,
-  setCode: string,
-  collectorNumber: string
-): Promise<BulkLookupResult> {
+/**
+ * The cheapest in-stock sell listing of one printing (set code + collector number)
+ * or of any printing of a card name, or null. Set codes are stored lowercase
+ * (Scryfall's), so the column is compared directly to keep printings_set_code_idx
+ * usable. The image is the card's denormalised primary_image_uri, the art search shows.
+ */
+async function cheapestListing(
+  by: { setCode: string; collectorNumber: string } | { name: string },
+): Promise<ResultRow | null> {
+  const where = "name" in by
+    ? sql`c.name ILIKE ${by.name}`
+    : sql`p.set_code = ${by.setCode.toLowerCase()} AND p.collector_number = ${by.collectorNumber}`;
   const rows = await sql<ResultRow[]>`
     SELECT
       c.id AS card_id,
       c.slug AS card_slug,
       c.name AS card_name,
-      (
-        SELECT p2.image_uri FROM printings p2
-        WHERE p2.card_id = c.id AND p2.image_uri IS NOT NULL AND p2.is_foil = false
-        ORDER BY p2.released_at DESC LIMIT 1
-      ) AS image_uri,
+      c.primary_image_uri AS image_uri,
       p.id AS printing_id,
       p.set_name,
       p.set_code,
@@ -118,53 +119,28 @@ async function lookupBySetCollector(
       AND sp.in_stock = true
       AND sp.price_type = 'sell'
     JOIN stores s ON s.id = sp.store_id
-    WHERE LOWER(p.set_code) = ${setCode.toLowerCase()}
-      AND p.collector_number = ${collectorNumber}
+    WHERE ${where}
     ORDER BY sp.price_aud::numeric ASC
     LIMIT 1
   `;
-
-  if (rows.length > 0) return rowToResult(inputName, qty, rows[0]);
-
-  // Specific printing has no price — fall back to cheapest of same card name
-  return lookupByName(inputName, qty);
+  return rows[0] ?? null;
 }
 
-/** Name search (ILIKE) — fallback when no set/collector provided */
-async function lookupByName(inputName: string, qty: number): Promise<BulkLookupResult> {
-  const rows = await sql<ResultRow[]>`
-    SELECT
-      c.id AS card_id,
-      c.slug AS card_slug,
-      c.name AS card_name,
-      (
-        SELECT p2.image_uri FROM printings p2
-        WHERE p2.card_id = c.id AND p2.image_uri IS NOT NULL AND p2.is_foil = false
-        ORDER BY p2.released_at DESC LIMIT 1
-      ) AS image_uri,
-      p.id AS printing_id,
-      p.set_name,
-      p.set_code,
-      p.rarity,
-      p.is_foil,
-      s.id AS store_id,
-      s.name AS store_name,
-      sp.price_aud,
-      sp.shipping_aud,
-      sp.condition,
-      sp.url
-    FROM cards c
-    JOIN printings p ON p.card_id = c.id
-    JOIN card_listings sp ON sp.card_id = p.card_id AND sp.printing_id = p.id
-      AND sp.in_stock = true
-      AND sp.price_type = 'sell'
-    JOIN stores s ON s.id = sp.store_id
-    WHERE c.name ILIKE ${inputName.trim()}
-    ORDER BY sp.price_aud::numeric ASC
-    LIMIT 1
-  `;
+/** The specific printing, falling back to the cheapest of the same name when it has no price. */
+async function lookupBySetCollector(
+  inputName: string,
+  qty: number,
+  setCode: string,
+  collectorNumber: string
+): Promise<BulkLookupResult> {
+  const row = await cheapestListing({ setCode, collectorNumber });
+  return row ? rowToResult(inputName, qty, row) : lookupByName(inputName, qty);
+}
 
-  if (rows.length > 0) return rowToResult(inputName, qty, rows[0]);
+/** Name match (ILIKE) — when no set/collector is given, or as the fallback above. */
+async function lookupByName(inputName: string, qty: number): Promise<BulkLookupResult> {
+  const row = await cheapestListing({ name: inputName.trim() });
+  if (row) return rowToResult(inputName, qty, row);
   return { inputName, qty, cardId: null, cardSlug: null, cardName: null, imageUri: null, cheapest: null };
 }
 
@@ -179,20 +155,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
 
-    // Accept either { cards: BulkLookupInput[] } (new) or { names: string[] } (legacy)
     const b = body as Record<string, unknown>;
-
-    let cards: BulkLookupInput[];
-    if (Array.isArray(b.cards)) {
-      cards = (b.cards as BulkLookupInput[]).slice(0, MAX_BULK_CARDS);
-    } else if (Array.isArray(b.names)) {
-      cards = (b.names as string[])
-        .filter((n): n is string => typeof n === "string" && n.trim().length > 0)
-        .slice(0, MAX_BULK_CARDS)
-        .map((name) => ({ name }));
-    } else {
+    if (!Array.isArray(b.cards)) {
       return NextResponse.json({ error: "Expected { cards: BulkLookupInput[] }" }, { status: 400 });
     }
+    const cards = (b.cards as BulkLookupInput[]).slice(0, MAX_BULK_CARDS);
 
     if (cards.length === 0) {
       return NextResponse.json({ results: [] });
