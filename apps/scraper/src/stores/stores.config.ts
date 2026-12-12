@@ -282,6 +282,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "one_place_tcs", name: "One Place Trading Card Shop", baseUrl: "https://oneplacetcs.com.au", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 6.0, shopify: { collectionHandle: "magic-the-gathering-singles" },
   },
+  {
+    // No flat rate published (policy page is empty, Dec 2026). $6 is an estimate.
+    id: "games_shed", name: "Games Shed", baseUrl: "https://gamesshed.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.0, shopify: { collectionHandle: "magic-the-gathering-singles" },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
