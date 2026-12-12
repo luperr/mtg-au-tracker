@@ -1,5 +1,9 @@
 [
   {
+    "date": "2026-12-12",
+    "text": "Optimise no longer fails when your want list has older saved cards or cards with no current price."
+  },
+  {
     "date": "2026-12-04",
     "text": "Added new store Grand J Games."
   },
