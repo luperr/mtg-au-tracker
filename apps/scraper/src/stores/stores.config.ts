@@ -277,6 +277,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "fabled_games", name: "Fabled Games", baseUrl: "https://fabledgames.store", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 6.0, shopify: { collectionHandle: "magic-the-gathering-singles" },
   },
+  {
+    // Quoted at checkout; free over $250 (policy, Dec 2026). $6 is an estimate.
+    id: "one_place_tcs", name: "One Place Trading Card Shop", baseUrl: "https://oneplacetcs.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.0, shopify: { collectionHandle: "magic-the-gathering-singles" },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
