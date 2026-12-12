@@ -6,6 +6,7 @@ import {
   parseCategoryPage,
   hasNextPage,
   setNameFromSlug,
+  parseStockQty,
 } from "./crystalcommerce.js";
 
 // Trimmed from a real The Games Cube category page. Keeps the nesting that
@@ -183,6 +184,18 @@ describe("parseCategoryLinks", () => {
   });
 });
 
+describe("parseStockQty", () => {
+  it("reads the count from the label, whitespace and all", () => {
+    expect(parseStockQty("\n      \n      6 In Stock\n")).toBe(6);
+    expect(parseStockQty(" 12 In Stock ")).toBe(12);
+  });
+
+  it("is null when there's no count", () => {
+    expect(parseStockQty("")).toBeNull();
+    expect(parseStockQty("In Stock")).toBeNull();
+  });
+});
+
 describe("parseCategoryPage", () => {
   const baseUrl = "https://www.thegamescube.com";
 
@@ -212,6 +225,7 @@ describe("parseCategoryPage", () => {
       finish: "foil",
       treatment: "borderless",
       inStock: true,
+      stockQty: 2,
       sourceUrl: `${baseUrl}/catalog/magic_singles-standard-bloomburrow_variants/baylen/693701`,
     });
     expect(cards[1].condition).toBe("LP");

@@ -54,7 +54,8 @@ export async function rebuildCardListings(reason: string): Promise<void> {
       const inserted = await tx.execute(sql`
         CREATE TABLE card_listings_next AS
         SELECT p.card_id, sp.id, sp.printing_id, sp.store_id, sp.price_aud, sp.shipping_aud,
-               sp.price_type, sp.condition, sp.in_stock, sp.url, sp.scraped_at
+               sp.price_type, sp.condition, sp.in_stock, sp.url, sp.scraped_at,
+               sp.variant_id, sp.stock_qty
         FROM store_prices sp
         JOIN printings p ON p.id = sp.printing_id
         ORDER BY p.card_id, sp.printing_id, sp.id

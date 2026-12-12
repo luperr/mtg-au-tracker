@@ -31,10 +31,9 @@
  *
  * `toShopifyProduct()` converts a GraphQL node into the exact `ShopifyProduct`
  * the REST path produced, so `mapProduct()`, the title parsers and the SKU
- * parser are untouched and keep their test coverage. The only field that can't
- * be had is `inventory_quantity` (needs the `unauthenticated_read_product_
- * inventory` scope) — it is set to 0, which is safe because `isInStock()` only
- * consults it when `available` is not a boolean, and here it always is.
+ * parser are untouched and keep their test coverage. Stock counts can't be had:
+ * `quantityAvailable` needs the `unauthenticated_read_product_inventory` scope,
+ * so a variant carries only `available`.
  */
 
 import type { ShopifyProduct, ShopifyVariant, ShopifyOption } from "./shopify-types.js";
@@ -300,8 +299,8 @@ export function buildProductQuery(productType: string | null, since?: number | n
 /**
  * Numeric id from a Storefront global id ("gid://shopify/Product/12345").
  *
- * Only used for de-duplication and logging; a node whose id doesn't parse
- * yields 0 rather than failing the page.
+ * Used for de-duplication, logging and (variants) cart permalinks; a node whose
+ * id doesn't parse yields 0 rather than failing the page.
  */
 function numericId(gid: string): number {
   const tail = gid.split("/").pop() ?? "";
@@ -325,9 +324,6 @@ function toShopifyVariant(node: GqlVariantNode): ShopifyVariant {
     price: node.price ? Number.parseFloat(node.price.amount).toFixed(2) : "0.00",
     sku: node.sku,
     available: node.availableForSale,
-    // Unavailable without an inventory access scope. isInStock() prefers
-    // `available`, which is always a boolean here, so this is never consulted.
-    inventory_quantity: 0,
     option1: slots[0] ?? null,
     option2: slots[1] ?? null,
     option3: slots[2] ?? null,

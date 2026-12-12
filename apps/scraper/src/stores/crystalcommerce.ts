@@ -158,6 +158,12 @@ export interface CategoryLink {
   id: string;
 }
 
+/** A variant row's stock count, from its "6 In Stock" label; null if the label is missing or unreadable. */
+export function parseStockQty(text: string): number | null {
+  const match = /(\d+)\s+In Stock/i.exec(text);
+  return match ? Number(match[1]) : null;
+}
+
 /**
  * Pull every MTG singles *leaf* category out of the nav mega-menu.
  *
@@ -235,6 +241,7 @@ export function parseCategoryPage(html: string, baseUrl: string, fallbackSetName
         finish,
         treatment,
         inStock: true, // in-stock filter is applied server-side
+        stockQty: parseStockQty($variant.find(".variant-qty").first().text()),
         sourceUrl,
       });
     });
