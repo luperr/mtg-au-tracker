@@ -11,11 +11,14 @@ import { CardBreadcrumb } from "@/app/CardBreadcrumb";
 import { Breadcrumb } from "@/app/Breadcrumb";
 import { defaultPrinting } from "@/lib/card-image";
 import { SITE_URL } from "@/lib/config";
+import { cardHref, fmtAUD } from "@/lib/utils";
 
+/** Cheapest in-stock printing first, unstocked ones after by set name. */
 function sortPrintings(printings: PrintingWithPrices[]): PrintingWithPrices[] {
+  const lowest = new Map(printings.map((p) => [p, lowestInStockPrice(p)]));
   return [...printings].sort((a, b) => {
-    const aMin = lowestInStockPrice(a);
-    const bMin = lowestInStockPrice(b);
+    const aMin = lowest.get(a)!;
+    const bMin = lowest.get(b)!;
     if (aMin !== null && bMin === null) return -1;
     if (aMin === null && bMin !== null) return 1;
     if (aMin !== null && bMin !== null) return aMin - bMin;
@@ -34,7 +37,7 @@ function lowestInStockPrice(printing: PrintingWithPrices): number | null {
  * request param isn't necessarily it — canonical and JSON-LD both point here.
  */
 function cardUrl(card: { id: string; slug: string | null }): string {
-  return `${SITE_URL}/cards/${card.slug ?? card.id}`;
+  return `${SITE_URL}${cardHref(card.slug, card.id)}`;
 }
 
 export async function generateMetadata({
@@ -47,7 +50,7 @@ export async function generateMetadata({
   if (!meta) return { title: "Card not found | Scrymarket" };
 
   const priceStr = meta.cheapest_price
-    ? `$${parseFloat(meta.cheapest_price).toFixed(2)} AUD`
+    ? `${fmtAUD(parseFloat(meta.cheapest_price))} AUD`
     : null;
 
   // Keep title under 60 chars: truncate card name if needed

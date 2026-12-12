@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { getCardMetadata, getStores } from "@/lib/db";
 import { fetchScryfall } from "@/lib/scryfall";
+import { fmtAUD } from "@/lib/utils";
 
 export const runtime = "nodejs";
 export const size = { width: 1200, height: 630 };
@@ -30,7 +31,7 @@ export default async function CardOgImage({
   const cardName = meta?.name ?? "Magic Card";
   const typeLine = meta?.type_line ?? "";
   const priceStr = meta?.cheapest_price
-    ? `From $${parseFloat(meta.cheapest_price).toFixed(2)} AUD`
+    ? `From ${fmtAUD(parseFloat(meta.cheapest_price))} AUD`
     : null;
   const storeCount = stores.length;
   const storeStr = storeCount > 0
