@@ -24,11 +24,15 @@ const CONDITION_LABELS: Record<Condition, string> = {
 const UNSTATED_NOTE = "Listings that don’t state a condition are included, and flagged.";
 const EBAY_NOTE = "eBay listings aren’t counted — untick eBay under Buy from to leave them out.";
 
+/** The condition checklist differs from its default (NM only). */
+function conditionsChanged(prefs: SavedPrefs): boolean {
+  return !(prefs.conditions.length === 1 && prefs.conditions[0] === "NM");
+}
+
 /** Preferences changed from their defaults — the count on the phone's Filters button. */
 export function activePrefCount(prefs: SavedPrefs): number {
-  const conditionsDefault = prefs.conditions.length === 1 && prefs.conditions[0] === "NM";
-  return (conditionsDefault ? 0 : 1) + (prefs.maxStores === null ? 0 : 1) + (prefs.excludeStores.length > 0 ? 1 : 0)
-    + (prefs.excludeSets.length > 0 ? 1 : 0);
+  return [conditionsChanged(prefs), prefs.maxStores !== null, prefs.excludeStores.length > 0, prefs.excludeSets.length > 0]
+    .filter(Boolean).length;
 }
 
 /**
@@ -268,7 +272,7 @@ export function PrefsBar({
 
   return (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Optimiser preferences">
-      <Dropdown label={c.conditionLabel} active={activePrefCount({ ...prefs, maxStores: null, excludeStores: [] }) > 0}>
+      <Dropdown label={c.conditionLabel} active={conditionsChanged(prefs)}>
         <ConditionOptions c={c} note />
       </Dropdown>
 
@@ -312,7 +316,6 @@ export function PrefsSheet({
   onChange: OnChange;
 }) {
   const c = usePrefsControls(prefs, stores, onChange);
-  const conditionsSet = activePrefCount({ ...prefs, maxStores: null, excludeStores: [] });
   const conditionSummary = c.chosen.size === CONDITIONS.length ? "Any" : selectionSummary(CONDITIONS.filter((x) => c.chosen.has(x)));
   const storesSummary = c.unticked === 0 ? "All" : `${c.storeList.length - c.unticked} of ${c.storeList.length}`;
   const { families } = useSetFamilies(prefs.excludeSets.length > 0);
@@ -335,7 +338,7 @@ export function PrefsSheet({
       footer={<button onClick={onClose} className="flex h-11 w-full items-center justify-center rounded-lg bg-cta font-medium text-cream">Done</button>}
     >
       <div className="divide-y divide-subtle/60">
-        <FilterGroup title="Condition" active={conditionsSet} summary={conditionSummary} info={UNSTATED_NOTE} defaultOpen={false} openIfActive={false}>
+        <FilterGroup title="Condition" active={conditionsChanged(prefs) ? 1 : 0} summary={conditionSummary} info={UNSTATED_NOTE} defaultOpen={false} openIfActive={false}>
           <ConditionOptions c={c} note={false} />
         </FilterGroup>
 
