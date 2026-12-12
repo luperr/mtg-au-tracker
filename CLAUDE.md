@@ -54,7 +54,7 @@ what both apps genuinely need.
 
 ### `packages/shared/src/types/scraper.ts`
 The scraper contract:
-- **`ScrapedCard`** — Raw data extracted from a store before it's matched to Scryfall. Has `rawName`, `setCode`/`setName`/`collectorNumber` (each may be null), `price`, `priceType` (sell/buylist), `condition`, `isFoil`, optional `finish` and `treatment`, `inStock`, `sourceUrl`, optional `shippingCost`.
+- **`ScrapedCard`** — Raw data extracted from a store before it's matched to Scryfall. Has `rawName`, `setCode`/`setName`/`collectorNumber` (each may be null), `price`, `priceType` (sell/buylist), `condition`, `isFoil`, optional `finish` and `treatment`, `inStock`, `sourceUrl`, optional `shippingCost`, `variantId` and `stockQty`.
 - **`StoreScraper`** — Interface all store scrapers implement. One method: `scrapeAll()`, an async generator of `ScrapedCard`.
 
 `MatchResult` is **not** here — it lives in `apps/scraper/src/matching/card-matcher.ts`,
@@ -452,7 +452,11 @@ Listing-grained search with a filter sidebar (store, set, condition, finish, tre
   free-shipping thresholds, alternatives per store count, and the user's current listings re-priced
   server-side so "savings" is like for like (`null` when it isn't). Prefs filter in JS, not SQL,
   because current listings at excluded stores still need pricing. Stock, Shopify variant ids and
-  thresholds read as null until the scrapers and `stores` carry them. Loki
+  thresholds read as null in the optimiser for now. The scrapers already write `store_prices.stock_qty`
+  (MTG Mate and CrystalCommerce, each variant's "N In Stock") and `variant_id` (Shopify, for
+  `/cart/<id>:<qty>` permalinks; no stock without an inventory scope), but the optimise route
+  only reads them from the release after the one adding the columns. Until then an old
+  scraper's `card_listings` rebuild during a deploy can swap in a table without them. Loki
   `component="api-optimize"` logs `ms` per run (warn above 2s).
 
 ### `apps/web/src/app/BuyLink.tsx` + `apps/web/src/lib/affiliate.ts`

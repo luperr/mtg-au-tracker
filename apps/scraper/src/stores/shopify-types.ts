@@ -14,7 +14,6 @@ export interface ShopifyVariant {
   price: string; // AUD as decimal string e.g. "4.50"
   sku: string | null; // e.g. "MOC-381-EN-NF-1" or "MTG-TLA-336-01WREUQWQQ"
   available: boolean;
-  inventory_quantity: number;
   option1: string | null;
   option2: string | null;
   option3: string | null;

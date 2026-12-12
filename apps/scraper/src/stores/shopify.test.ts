@@ -82,7 +82,7 @@ function arcaneProduct(title: string, finishes: string[], product_type = "Land",
     options: [{ name: "Condition", values: ["Near Mint"] }, { name: "Treatment", values: finishes }],
     variants: finishes.map((finish, i) => ({
       id: i, title: `Near Mint / ${finish}`, price: "2.00", sku: "B61B091C-48B4-46F3-94CA-2C941170B5F9",
-      available: true, inventory_quantity: 0, option1: "Near Mint", option2: finish, option3: null,
+      available: true, option1: "Near Mint", option2: finish, option3: null,
     })),
   };
 }
@@ -131,7 +131,7 @@ function tgdProduct(variants: Array<[title: string, sku: string]>) {
     tags: ["MTG", "Rarity: Rare", "Set: SPM"],
     options: [{ name: "Title", values: variants.map(([title]) => title) }],
     variants: variants.map(([title, sku], i) => ({
-      id: i, title, price: "1.20", sku, available: true, inventory_quantity: 0,
+      id: i, title, price: "1.20", sku, available: true,
       option1: title, option2: null, option3: null,
     })),
   };
@@ -175,7 +175,7 @@ function megaProduct(title: string, sku: string, tags: string[] = [], available 
     product_type: "Single Cards",
     tags,
     options: [{ name: "Title", values: ["Default Title"] }],
-    variants: [{ id: 1, title: "Default Title", price: "5.00", sku, available, inventory_quantity: 1, option1: "Default Title", option2: null, option3: null }],
+    variants: [{ id: 1, title: "Default Title", price: "5.00", sku, available, option1: "Default Title", option2: null, option3: null }],
   };
 }
 
@@ -287,5 +287,23 @@ describe("mapProduct — Mega Games titles", () => {
     expect(cards[0].rawName).toBe("Plains");
     expect(cards[0].setCode).toBe("sos");
     expect(cards[0].collectorNumber).toBe("267");
+  });
+});
+
+describe("mapProduct — variant ids for cart links", () => {
+  it("carries each variant's id, and none when the id didn't parse", () => {
+    const product = tgdProduct([["Non-Foil", "SPM-32-EN-NF-1"], ["Foil", "SPM-32-EN-FO-1"]]);
+    product.variants[1].id = 44123456789012;
+    expect(mapProduct(product, tgdConfig).map((c) => c.variantId)).toEqual([null, 44123456789012]);
+  });
+
+  it("location variants: lists the first in-stock branch's variant and price", () => {
+    const branch = (id: number, price: string, available: boolean) => ({
+      id, title: `Branch ${id}`, price, sku: null, available,
+      option1: `Branch ${id}`, option2: null, option3: null,
+    });
+    const product = { ...tgdProduct([]), variants: [branch(11, "2.00", false), branch(12, "1.80", true), branch(13, "1.50", true)] };
+    const cards = mapProduct(product, { ...tgdConfig, locationVariants: true });
+    expect(cards.map((c) => [c.finish, c.price, c.inStock, c.variantId])).toEqual([["nonfoil", "1.80", true, 12]]);
   });
 });

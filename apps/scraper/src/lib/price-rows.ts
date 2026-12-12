@@ -19,6 +19,8 @@ export function buildPriceRow(
     condition: card.condition,
     inStock: card.inStock,
     url: card.sourceUrl,
+    variantId: card.variantId ?? null,
+    stockQty: card.stockQty ?? null,
   };
 }
 

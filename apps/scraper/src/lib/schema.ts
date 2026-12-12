@@ -26,6 +26,7 @@ import {
   jsonb,
   serial,
   integer,
+  bigint,
   date,
   numeric,
 } from "drizzle-orm/pg-core";
@@ -184,6 +185,8 @@ export const storePrices = pgTable(
     condition: text("condition"),                          // "NM", "LP", "MP", etc.
     inStock: boolean("in_stock").notNull().default(true),
     url: text("url"),
+    variantId: bigint("variant_id", { mode: "number" }),   // Shopify variant id (cart permalinks); null for other platforms
+    stockQty: integer("stock_qty"),                        // units in stock where the store exposes it; null = unknown
     scrapedAt: timestamp("scraped_at").notNull().defaultNow(),
   },
   (table) => [
@@ -217,6 +220,8 @@ export const cardListings = pgTable(
     condition: text("condition"),
     inStock: boolean("in_stock").notNull(),
     url: text("url"),
+    variantId: bigint("variant_id", { mode: "number" }),   // as store_prices
+    stockQty: integer("stock_qty"),
     scrapedAt: timestamp("scraped_at").notNull(),
   },
   (table) => [

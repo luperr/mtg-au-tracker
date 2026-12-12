@@ -127,8 +127,8 @@ describe("toShopifyProduct", () => {
     expect(toShopifyProduct(productNode()).variants[0].sku).toBe("BLC-127-EN-NF-1");
   });
 
-  it("sets inventory_quantity to 0 — the scope for it is not granted", () => {
-    expect(toShopifyProduct(productNode()).variants[0].inventory_quantity).toBe(0);
+  it("keeps the variant's numeric id, which cart permalinks take", () => {
+    expect(toShopifyProduct(productNode()).variants[0].id).toBe(555);
   });
 });
 

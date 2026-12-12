@@ -23,7 +23,7 @@
  *   fallback chain), then builds ScrapedCard variants from the parsed result:
  *     - Condition + foil: read from variant option values (option1/option2 keyed by
  *       option axis name). Falls back to splitting variant.title on " / ".
- *     - Stock: variant.available boolean, or fall back to inventory_quantity > 0.
+ *     - Stock: variant.available (no counts: they need an inventory scope).
  *     - Only NM variants are emitted.
  */
 
@@ -159,12 +159,9 @@ function parseVariant(variant: ShopifyVariant, options: ShopifyOption[]): Parsed
   return { condition, isFoil, finish };
 }
 
-// ── Stock check ───────────────────────────────────────────────────────────────
-// Shopify `available` is the most reliable field; fall back to inventory_quantity.
-
-function isInStock(variant: ShopifyVariant): boolean {
-  if (typeof variant.available === "boolean") return variant.available;
-  return variant.inventory_quantity > 0;
+/** The variant id a cart permalink takes (`/cart/<id>:<qty>`); null if the global id didn't parse. */
+function variantIdOf(variant: ShopifyVariant): number | null {
+  return variant.id > 0 ? variant.id : null;
 }
 
 // Tokens, emblems, and double-faced tokens are not in our printings DB.
@@ -241,11 +238,11 @@ export function mapProduct(product: ShopifyProduct, config: ShopifyStoreConfig):
   const results: ScrapedCard[] = [];
 
   // Location-variant stores (e.g. GUF) encode store branches as variants instead
-  // of condition/foil. Collapse each unique foil type into one entry; condition is
-  // implied NM; inStock = true if any branch has stock.
+  // of condition/foil. Collapse each unique foil type into one entry, taken from its
+  // first in-stock branch (else its first branch); condition is implied NM.
   if (config.locationVariants) {
     type FinishKey = "nonfoil" | "foil" | "etched";
-    const groups = new Map<FinishKey, { price: string; inStock: boolean }>();
+    const groups = new Map<FinishKey, ShopifyVariant>();
     for (const variant of product.variants) {
       const priceNum = parseFloat(variant.price);
       if (isNaN(priceNum) || priceNum <= 0) continue;
@@ -254,26 +251,23 @@ export function mapProduct(product: ShopifyProduct, config: ShopifyStoreConfig):
       const isEtched = /\betched\b/i.test(variant.title);
       const finishKey: FinishKey = isEtched ? "etched" : isFoil ? "foil" : "nonfoil";
       const existing = groups.get(finishKey);
-      if (!existing) {
-        groups.set(finishKey, { price: variant.price, inStock: variant.available });
-      } else if (!existing.inStock && variant.available) {
-        existing.inStock = true;
-      }
+      if (!existing || (!existing.available && variant.available)) groups.set(finishKey, variant);
     }
-    for (const [finishKey, { price, inStock }] of groups) {
+    for (const [finishKey, variant] of groups) {
       results.push({
         rawName: cardName,
         setCode,
         setName,
         collectorNumber,
-        price,
+        price: variant.price,
         priceType: "sell",
         condition: "NM",
         isFoil: finishKey !== "nonfoil",
         finish: finishKey,
         treatment,
-        inStock,
+        inStock: variant.available,
         sourceUrl,
+        variantId: variantIdOf(variant),
       });
     }
     return results;
@@ -311,8 +305,9 @@ export function mapProduct(product: ShopifyProduct, config: ShopifyStoreConfig):
       isFoil,
       finish,
       treatment,
-      inStock: isInStock(variant),
+      inStock: variant.available,
       sourceUrl,
+      variantId: variantIdOf(variant),
     });
   }
 

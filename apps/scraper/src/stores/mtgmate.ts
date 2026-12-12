@@ -94,6 +94,7 @@ function mapEntry(entry: MtgMateCardEntry): ScrapedCard {
     condition: normaliseCondition(entry.condition),
     isFoil: entry.finish === "Foil",
     inStock: entry.quantity > 0,
+    stockQty: entry.quantity,
     sourceUrl: `${MTGMATE_BASE_URL}${entry.link_path}`,
   };
 }
