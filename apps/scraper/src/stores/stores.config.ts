@@ -292,6 +292,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "turtle_tcg", name: "Turtle TCG", baseUrl: "https://turtletcg.com.au", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 10.0, shopify: { collectionHandle: "all-magic-singles" },
   },
+  {
+    // No flat rate published (Dec 2026). $6 is an estimate.
+    id: "steel_city_games", name: "Steel City Games", baseUrl: "https://www.steelcitygames.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.0, shopify: { collectionHandle: "magic-the-gathering-singles" },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
