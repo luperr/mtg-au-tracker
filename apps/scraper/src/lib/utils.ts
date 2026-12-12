@@ -16,6 +16,8 @@ export function matchRate(matched: number, total: number): number {
   return parseFloat(((matched / total) * 100).toFixed(1));
 }
 
+export const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 /** "AUD$ 1,760.00" → "1760.00". Returns null if no number is present. */
 export function parsePrice(raw: string): string | null {
   const match = /([\d,]+\.\d{2})/.exec(raw);

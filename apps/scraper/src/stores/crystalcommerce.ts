@@ -49,7 +49,7 @@ import { BaseScraper } from "./base-scraper.js";
 import { logger } from "../lib/logger.js";
 import { CC_MAX_RETRIES, CC_RETRY_BACKOFF_MS, CC_FULL_SCAN_DAYS, CC_CONCURRENCY } from "../lib/config.js";
 import { ProbeCache } from "../lib/probe-cache.js";
-import { mapConcurrentStream, parsePrice } from "../lib/utils.js";
+import { mapConcurrentStream, parsePrice, sleep } from "../lib/utils.js";
 import type { CrystalCommerceStoreConfig } from "./stores.config.js";
 
 const log = logger.child({ component: "crystalcommerce" });
@@ -295,7 +295,7 @@ export class CrystalCommerceScraper extends BaseScraper {
           return null;
         }
         log.debug({ store: this.config.id, url, attempt, err: String(err) }, "Retrying page");
-        await new Promise((r) => setTimeout(r, CC_RETRY_BACKOFF_MS[attempt]));
+        await sleep(CC_RETRY_BACKOFF_MS[attempt]);
       }
     }
     return null;

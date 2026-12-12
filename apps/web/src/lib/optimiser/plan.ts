@@ -30,7 +30,7 @@ function flags(line: OptimiseLine, offer: Offer, qty: number): PlanUnit["flags"]
  * at the store's threshold; per-item postage per copy. The search's evaluate()
  * applies the same rules, and the tests hold the two to the same total.
  */
-export function assemblePlan(purchases: Purchase[], stores: StoreInfo[], prefs: Prefs, unitsWanted: number): Plan {
+function assemblePlan(purchases: Purchase[], stores: StoreInfo[], prefs: Prefs, unitsWanted: number): Plan {
   const byId = new Map(stores.map((s) => [s.storeId, s]));
   const groups = new Map<string, PlanUnit[]>();
   for (const { line, offer, qty } of purchases) {

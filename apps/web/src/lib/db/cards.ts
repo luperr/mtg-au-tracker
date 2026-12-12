@@ -268,38 +268,28 @@ export async function getCard(slug: string): Promise<CardRow | null> {
 }
 
 export async function getCardMetadata(slug: string): Promise<CardMetadata | null> {
+  // One pass over the card's listings for all three price fields, rather than a
+  // correlated subquery each. The image is the card's denormalised art.
   const rows = await sql<CardMetadata[]>`
     SELECT
       c.id,
       c.slug,
       c.name,
       c.type_line,
-      (
-        SELECT MIN(sp.price_aud::numeric)::text
-        FROM card_listings sp
-        WHERE sp.card_id = c.id AND sp.in_stock = true AND sp.price_type = 'sell'
-      ) AS cheapest_price,
-      (
-        SELECT COUNT(DISTINCT sp.store_id)::int
-        FROM card_listings sp
-        WHERE sp.card_id = c.id AND sp.in_stock = true AND sp.price_type = 'sell'
-      ) AS store_count,
-      (
-        SELECT s.name
-        FROM card_listings sp
-        JOIN stores s ON s.id = sp.store_id
-        WHERE sp.card_id = c.id AND sp.in_stock = true AND sp.price_type = 'sell'
-        ORDER BY sp.price_aud::numeric ASC
-        LIMIT 1
-      ) AS cheapest_store,
-      (
-        SELECT p.image_uri
-        FROM printings p
-        WHERE p.card_id = c.id AND p.is_foil = false AND p.image_uri IS NOT NULL
-        ORDER BY p.released_at DESC
-        LIMIT 1
-      ) AS image_uri
+      l.cheapest_price,
+      l.store_count,
+      l.cheapest_store,
+      c.primary_image_uri AS image_uri
     FROM cards c
+    CROSS JOIN LATERAL (
+      SELECT
+        MIN(sp.price_aud::numeric)::text AS cheapest_price,
+        COUNT(DISTINCT sp.store_id)::int AS store_count,
+        (ARRAY_AGG(s.name ORDER BY sp.price_aud::numeric, s.name))[1] AS cheapest_store
+      FROM card_listings sp
+      JOIN stores s ON s.id = sp.store_id
+      WHERE sp.card_id = c.id AND sp.in_stock = true AND sp.price_type = 'sell'
+    ) l
     WHERE c.slug = ${slug} OR c.id = ${slug}
   `;
   return rows[0] ?? null;

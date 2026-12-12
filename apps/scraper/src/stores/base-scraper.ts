@@ -31,6 +31,7 @@
 import { chromium, type Browser, type BrowserContext } from "playwright";
 import type { ScrapedCard, StoreScraper } from "@mtg-au/shared";
 import { logger } from "../lib/logger.js";
+import { sleep } from "../lib/utils.js";
 import {
   USER_AGENT,
   PLAIN_FETCH_TIMEOUT_MS,
@@ -124,7 +125,7 @@ export abstract class BaseScraper implements StoreScraper {
 
   private async rateLimit(): Promise<void> {
     const wait = this.rateLimitMs - (Date.now() - this.lastRequestAt);
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    if (wait > 0) await sleep(wait);
   }
 
   private async waitForCloudflare(page: import("playwright").Page): Promise<void> {
@@ -214,7 +215,7 @@ export abstract class BaseScraper implements StoreScraper {
           { url, status, err: status === undefined ? String(err) : undefined, attempt: i + 1, backoff },
           "Transient fetch failure — retrying",
         );
-        await new Promise((r) => setTimeout(r, backoff));
+        await sleep(backoff);
       }
     }
   }

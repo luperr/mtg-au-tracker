@@ -4,9 +4,8 @@
  * ## Adding a new Shopify store — checklist
  *
  * 1. Add an entry to STORE_REGISTRY below, with a `shopify: { collectionHandle }` block.
- * 2. Add to package.json for manual testing (e.g. "scrape:newstore": "tsx src/stores/run-store.ts new_store").
- * 3. Run seed:  docker compose run --rm scraper pnpm --filter @mtg-au/scraper seed
- * 4. Test run: docker compose run --rm scraper pnpm --filter @mtg-au/scraper scrape:stores
+ * 2. Run seed:  docker compose run --rm scraper pnpm --filter @mtg-au/scraper seed
+ * 3. Test run: docker compose run --rm scraper pnpm --filter @mtg-au/scraper scrape:store new_store
  *
  * No scraper code changes are needed for Shopify stores. seedStores() (seed.ts)
  * and the web app's shipping fallback both derive from this file, so a store
@@ -260,6 +259,43 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "archivum_custodio", name: "Archivum Custodio", baseUrl: "https://archivumcustodio.com", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 6.0, shopify: { collectionHandle: "buy-singles" },
   },
+  {
+    // $8 is their "Standard Singles" rate, 60 singles or fewer (shipping policy, Dec 2026).
+    id: "games_arena_88", name: "88 Games Arena", baseUrl: "https://www.88gamesarena.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 8.0, shopify: { collectionHandle: "mtg-singles-australia-88-games-arena" },
+  },
+  {
+    // No flat rate published — shipping is quoted at checkout (policy, Dec 2026).
+    // $6 is an estimate until shipping rates are scraped.
+    id: "eternal_magic", name: "Eternal Magic", baseUrl: "https://eternalmagic.cc", scraperEnabled: true,
+    logoUrl: "https://eternalmagic.cc/cdn/shop/files/EM_logo-long_0efec138-fab7-44ec-bc7e-5ff8fcb01efe_1396x630.png?v=1758034765",
+    flatShippingAud: 6.0, shopify: { collectionHandle: "mtg-singles-instock" },
+  },
+  {
+    // Quoted at checkout; free over $200 (policy, Dec 2026). $6 is an estimate.
+    id: "fabled_games", name: "Fabled Games", baseUrl: "https://fabledgames.store", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.0, shopify: { collectionHandle: "magic-the-gathering-singles" },
+  },
+  {
+    // Quoted at checkout; free over $250 (policy, Dec 2026). $6 is an estimate.
+    id: "one_place_tcs", name: "One Place Trading Card Shop", baseUrl: "https://oneplacetcs.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.0, shopify: { collectionHandle: "magic-the-gathering-singles" },
+  },
+  {
+    // No flat rate published (policy page is empty, Dec 2026). $6 is an estimate.
+    id: "games_shed", name: "Games Shed", baseUrl: "https://gamesshed.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.0, shopify: { collectionHandle: "magic-the-gathering-singles" },
+  },
+  {
+    // "A flat shipping fee of $10" (shipping policy, Dec 2026).
+    id: "turtle_tcg", name: "Turtle TCG", baseUrl: "https://turtletcg.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 10.0, shopify: { collectionHandle: "all-magic-singles" },
+  },
+  {
+    // No flat rate published (Dec 2026). $6 is an estimate.
+    id: "steel_city_games", name: "Steel City Games", baseUrl: "https://www.steelcitygames.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.0, shopify: { collectionHandle: "magic-the-gathering-singles" },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
@@ -268,7 +304,7 @@ export const STORE_REGISTRY: StoreConfig[] = [
  *
  * Disabled stores are excluded here, not just in the caller. runAllStores() re-reads
  * the gate from stores.scraper_enabled, but run-store.ts goes straight to SCRAPERS —
- * so leaving a disabled store in this list means `scrape:gamescube` happily scrapes a
+ * so leaving a disabled store in this list means `scrape:store games_cube` happily scrapes a
  * store marked disabled pending its owner's permission.
  */
 export function shopifyStores(): ShopifyStoreConfig[] {

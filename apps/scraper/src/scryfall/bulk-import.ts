@@ -198,6 +198,24 @@ async function importData(): Promise<void> {
         usdPrice: sql`excluded.usd_price`,
         updatedAt: sql`excluded.updated_at`,
       },
+      // Same guard as the cards upsert above: without it every nightly import
+      // rewrites all ~141k printings (a new tuple, index entries and WAL each)
+      // even though most never change. usd_price still moves daily for many
+      // printings, and those rows are written as before.
+      setWhere: sql`
+        printings.released_at IS DISTINCT FROM excluded.released_at
+        OR printings.finish IS DISTINCT FROM excluded.finish
+        OR printings.border_color IS DISTINCT FROM excluded.border_color
+        OR printings.frame_effects IS DISTINCT FROM excluded.frame_effects
+        OR printings.frame IS DISTINCT FROM excluded.frame
+        OR printings.full_art IS DISTINCT FROM excluded.full_art
+        OR printings.promo_types IS DISTINCT FROM excluded.promo_types
+        OR printings.treatment IS DISTINCT FROM excluded.treatment
+        OR printings.rarity IS DISTINCT FROM excluded.rarity
+        OR printings.image_uri IS DISTINCT FROM excluded.image_uri
+        OR printings.image_uri_back IS DISTINCT FROM excluded.image_uri_back
+        OR printings.usd_price IS DISTINCT FROM excluded.usd_price
+      `,
     });
   }
   log.info("Printings upserted");

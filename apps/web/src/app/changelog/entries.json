@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-12",
+    "text": "The want list's Condition filter no longer looks switched on when you've only excluded sets. Added new store Steel City Games. Added new store Turtle TCG. Added new store Games Shed. Added four new stores: 88 Games Arena, Eternal Magic, Fabled Games and One Place Trading Card Shop."
+  },
+  {
+    "date": "2026-12-12",
     "text": "Optimise no longer fails when your want list has older saved cards or cards with no current price."
   },
   {

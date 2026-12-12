@@ -110,13 +110,9 @@ docker compose -f docker-compose.prod.yml run --rm scraper \
 docker compose -f docker-compose.prod.yml run --rm scraper \
   pnpm --filter @mtg-au/scraper scrape:stores
 
-# Run MTG Mate scraper only
+# Run one store's scraper only (any id from STORE_REGISTRY)
 docker compose -f docker-compose.prod.yml run --rm scraper \
-  pnpm --filter @mtg-au/scraper scrape:mtgmate
-
-# Run Good Games scraper only
-docker compose -f docker-compose.prod.yml run --rm scraper \
-  pnpm --filter @mtg-au/scraper scrape:goodgames
+  pnpm --filter @mtg-au/scraper scrape:store mtg_mate
 
 # Run eBay import manually
 docker compose -f docker-compose.prod.yml run --rm scraper \
