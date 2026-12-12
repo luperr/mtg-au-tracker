@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { fmtAUD, cardHref } from "./utils.js";
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { fmtAUD, cardHref, ttlCached } from "./utils.js";
 
 describe("fmtAUD", () => {
   it("formats a whole number", () => {
@@ -45,5 +45,29 @@ describe("cardHref", () => {
     expect(url.pathname).toBe("/cards/jadzia-dax");
     expect(url.searchParams.get("q")).toBe("jadzia & dax");
     expect(url.searchParams.get("printing")).toBe("p1");
+  });
+});
+
+describe("ttlCached", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("shares one read between concurrent callers and serves it until it expires", async () => {
+    vi.useFakeTimers();
+    let reads = 0;
+    const get = ttlCached(async () => ++reads, 1000);
+    expect(await Promise.all([get(), get()])).toEqual([1, 1]);
+    vi.advanceTimersByTime(999);
+    expect(await get()).toBe(1);
+    vi.advanceTimersByTime(2);
+    expect(await get()).toBe(2);
+    expect(reads).toBe(2);
+  });
+
+  it("doesn't cache a failed read", async () => {
+    let fail = true;
+    const get = ttlCached(async () => { if (fail) throw new Error("down"); return "ok"; }, 1000);
+    await expect(get()).rejects.toThrow("down");
+    fail = false;
+    expect(await get()).toBe("ok");
   });
 });

@@ -1,20 +1,17 @@
 import sql from "@/lib/db";
 import { CACHE_REVALIDATE_HOUR } from "@/lib/config";
+import { ttlCached } from "@/lib/utils";
 
 /** A store with prices on the site. `perItem`: no flat rate, so each listing ships separately (eBay). */
 export type StoreSummary = { id: string; name: string; perItem: boolean };
 
-type Stores = { rates: Record<string, number | null>; enabled: StoreSummary[]; expiresAt: number };
+type Stores = { rates: Record<string, number | null>; enabled: StoreSummary[] };
 
 /**
  * One read of `stores`, cached in memory for CACHE_REVALIDATE_HOUR — it rarely
- * changes, and every want-list and optimiser request needs it. The promise is
- * cached, not just its result, so concurrent callers on a cold cache share one
- * query.
+ * changes, and every want-list and optimiser request needs it.
  */
-let pending: Promise<Stores> | null = null;
-
-async function read(): Promise<Stores> {
+const load = ttlCached(async (): Promise<Stores> => {
   const rows = await sql<{ id: string; name: string; flat_shipping_aud: string | null; scraper_enabled: boolean }[]>`
     SELECT id, name, flat_shipping_aud, scraper_enabled FROM stores ORDER BY name
   `;
@@ -25,21 +22,8 @@ async function read(): Promise<Stores> {
   const enabled = rows
     .filter((r) => r.scraper_enabled)
     .map((r) => ({ id: r.id, name: r.name, perItem: r.flat_shipping_aud === null }));
-  return { rates, enabled, expiresAt: Date.now() + CACHE_REVALIDATE_HOUR * 1000 };
-}
-
-async function load(): Promise<Stores> {
-  const current = pending ?? (pending = read());
-  try {
-    const stores = await current;
-    if (stores.expiresAt > Date.now()) return stores;
-  } catch (err) {
-    if (pending === current) pending = null; // don't cache a failed read
-    throw err;
-  }
-  if (pending === current) pending = read();
-  return pending;
-}
+  return { rates, enabled };
+}, CACHE_REVALIDATE_HOUR * 1000);
 
 /**
  * Flat-rate postage per store (AUD), from stores.flat_shipping_aud — seeded from
