@@ -287,6 +287,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "games_shed", name: "Games Shed", baseUrl: "https://gamesshed.com.au", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 6.0, shopify: { collectionHandle: "magic-the-gathering-singles" },
   },
+  {
+    // "A flat shipping fee of $10" (shipping policy, Dec 2026).
+    id: "turtle_tcg", name: "Turtle TCG", baseUrl: "https://turtletcg.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 10.0, shopify: { collectionHandle: "all-magic-singles" },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
