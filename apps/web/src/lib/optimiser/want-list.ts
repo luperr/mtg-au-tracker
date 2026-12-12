@@ -12,6 +12,7 @@ import {
   type Prefs, type UnitFlags,
 } from "./types";
 import { toWantListItem, type WantListItem } from "../want-list-item";
+import { parseCurrent } from "./request";
 
 export function itemQty(item: Pick<WantListItem, "qty">): number {
   const q = item.qty ?? 1;
@@ -24,21 +25,19 @@ export function totalQty(items: Pick<WantListItem, "qty">[]): number {
 }
 
 /**
- * The item's listing as the engine's `current`, or null when it can't be one. Items come
- * from localStorage: older ones lack `condition`/`url` (undefined, which JSON drops and the
- * API then rejects), and a card can be saved with no store or a bad price. One such item
- * used to 400 the whole basket; now it just has nothing to compare savings against.
+ * The item's listing as the engine's `current`, or null when it can't be one (no store,
+ * a bad saved price, hand-edited data). Null costs only the savings comparison; sending
+ * it would 400 the whole basket. Checked by the server's own rule, `parseCurrent()`.
  */
 function currentListing(item: WantListItem): OptimiseLine["current"] {
-  const seenCents = toCents(item.priceAud);
-  if (!item.printingId || !item.storeId || !Number.isSafeInteger(seenCents) || seenCents < 0) return null;
-  return {
+  const current = parseCurrent({
     printingId: item.printingId,
     storeId: item.storeId,
-    condition: typeof item.condition === "string" ? item.condition : null,
-    url: typeof item.url === "string" ? item.url : null,
-    seenCents,
-  };
+    condition: item.condition ?? null,
+    url: item.url ?? null,
+    seenCents: toCents(item.priceAud),
+  });
+  return typeof current === "string" ? null : current;
 }
 
 /** One engine line per want-list item, with its listing as the line's current one. */
@@ -84,7 +83,7 @@ export function listStores(items: WantListItem[], flatCents: (storeId: string) =
   for (const item of items) {
     let store = stores.get(item.storeId);
     if (!store) {
-      const flat = item.storeId ? flatCents(item.storeId) : null;
+      const flat = flatCents(item.storeId);
       store = {
         storeId: item.storeId, storeName: item.storeName, kind: flat === null ? "per-item" : "flat", items: [],
         subtotalCents: 0, postageCents: flat ?? 0, postageWaived: false, freeShippingGapCents: null, estimated: true,

@@ -33,6 +33,21 @@ function response(units: (Pick<PlanUnit, "lineId" | "qty" | "offer"> & Partial<P
 }
 
 describe("toLines", () => {
+  it("sends an older saved item, with no condition or url, as a valid current listing", () => {
+    const legacy = item("legacy");
+    Reflect.deleteProperty(legacy, "condition");
+    Reflect.deleteProperty(legacy, "url");
+    const lines = toLines([legacy]);
+    expect(lines[0].current).toMatchObject({ condition: null, url: null, seenCents: 110 });
+    expect(parseOptimiseRequest(JSON.parse(JSON.stringify({ lines })))).not.toHaveProperty("error");
+  });
+
+  it.each([{ storeId: "" }, { priceAud: NaN }, { priceAud: Infinity }, { priceAud: -1 }, { priceAud: Number.MAX_SAFE_INTEGER }])(
+    "sends no current listing for an item with %o, keeping the line", (o) => {
+      const [line] = toLines([item("x", { ...o, printingMode: "exact", qty: 2 })]);
+      expect(line).toMatchObject({ current: null, printing: "exact", printingId: "p1", qty: 2 });
+    });
+
   it("defaults items to one copy of any printing, and sends the price seen in cents", () => {
     expect(toLines([item("1")])).toEqual([{
       lineId: "1", cardId: "card-1", cardName: "Card 1", qty: 1, printing: "any", printingId: "p1",
@@ -45,31 +60,6 @@ describe("toLines", () => {
     expect(a).toMatchObject({ qty: 4, printing: "exact" });
     expect(b.qty).toBe(99);
     expect(itemQty({ qty: 2.5 })).toBe(1);
-  });
-});
-
-describe("saved want-list request compatibility", () => {
-  it("normalises missing legacy condition and URL fields before request validation", () => {
-    const legacy = item("legacy");
-    Reflect.deleteProperty(legacy, "condition");
-    Reflect.deleteProperty(legacy, "url");
-    const lines = toLines([legacy]);
-    expect(lines[0].current).toMatchObject({ condition: null, url: null, seenCents: 110 });
-    expect(parseOptimiseRequest(JSON.parse(JSON.stringify({ lines })))).not.toHaveProperty("error");
-  });
-
-  it("can optimise a basket containing an unpriced card without losing its exact printing or quantity", () => {
-    const lines = toLines([item("priced"), item("unpriced", {
-      storeId: "", priceAud: 0, printingMode: "exact", qty: 2,
-    })]);
-    expect(lines[1]).toMatchObject({ current: null, printing: "exact", printingId: "p1", qty: 2 });
-    expect(parseOptimiseRequest({ lines })).not.toHaveProperty("error");
-  });
-
-  it.each([NaN, Infinity, -1, Number.MAX_SAFE_INTEGER])("does not send an invalid saved comparison price %s", (priceAud) => {
-    const lines = toLines([item("bad-price", { priceAud })]);
-    expect(lines[0].current).toBeNull();
-    expect(parseOptimiseRequest(JSON.parse(JSON.stringify({ lines })))).not.toHaveProperty("error");
   });
 });
 
