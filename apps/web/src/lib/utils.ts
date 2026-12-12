@@ -2,6 +2,27 @@ import { createLogger } from "@mtg-au/shared";
 
 export const logger = createLogger("web");
 
+/**
+ * `read`, cached in memory for `ttlMs`. The promise is cached, not just its result, so
+ * concurrent callers on a cold or expired cache share one read; a failed read isn't
+ * cached. For small server-side reads that change rarely (stores, sets, the sitemap).
+ */
+export function ttlCached<T>(read: () => Promise<T>, ttlMs: number): () => Promise<T> {
+  let pending: Promise<{ value: T; expiresAt: number }> | null = null;
+  const start = () => {
+    const current = read().then((value) => ({ value, expiresAt: Date.now() + ttlMs }));
+    pending = current;
+    current.catch(() => { if (pending === current) pending = null; });
+    return current;
+  };
+  return async () => {
+    const current = pending ?? start();
+    const entry = await current;
+    if (entry.expiresAt > Date.now()) return entry.value;
+    return (await (pending && pending !== current ? pending : start())).value;
+  };
+}
+
 /** Format a number as an AUD price string, e.g. 4.5 → "$4.50" */
 export function fmtAUD(n: number): string {
   return `$${n.toFixed(2)}`;

@@ -32,6 +32,7 @@ import { CrystalCommerceScraper } from "./crystalcommerce.js";
 import { shopifyStores, crystalCommerceStores } from "./stores.config.js";
 import { seedStores } from "../seed.js";
 import { refreshCardPrices } from "../market/refresh-card-aggregates.js";
+import { buildPriceRow, buildHistoryRow, buildUnmatchedRow } from "../lib/price-rows.js";
 import { rebuildCardListings } from "../market/card-listings.js";
 import type { BaseScraper } from "./base-scraper.js";
 import type { ScrapedCard } from "@mtg-au/shared";
@@ -186,52 +187,6 @@ export async function runStore(
   );
 
   return { storeId, total, matched, issue };
-}
-
-// ── Row builders ──────────────────────────────────────────────────────────────
-
-function buildPriceRow(
-  storeId: string,
-  card: ScrapedCard,
-  printingId: string,
-): typeof schema.storePrices.$inferInsert {
-  return {
-    printingId,
-    storeId,
-    priceAud: card.price,
-    priceType: card.priceType,
-    condition: card.condition,
-    inStock: card.inStock,
-    url: card.sourceUrl,
-  };
-}
-
-function buildHistoryRow(
-  storeId: string,
-  card: ScrapedCard,
-  printingId: string,
-  recordedAt: string,
-): typeof schema.priceHistory.$inferInsert {
-  return {
-    printingId,
-    storeId,
-    priceAud: card.price,
-    priceType: card.priceType,
-    recordedAt,
-  };
-}
-
-function buildUnmatchedRow(
-  storeId: string,
-  card: ScrapedCard,
-): typeof schema.unmatchedCards.$inferInsert {
-  return {
-    storeId,
-    rawName: card.rawName,
-    rawSetName: card.setName,
-    rawPrice: card.price,
-    sourceUrl: card.sourceUrl,
-  };
 }
 
 // ── Main ──────────────────────────────────────────────────────────────────────

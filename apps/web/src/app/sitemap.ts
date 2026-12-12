@@ -2,7 +2,8 @@ import type { MetadataRoute } from "next";
 
 export const dynamic = "force-dynamic";
 import { getCardSlugsForSitemap } from "@/lib/db";
-import { SITE_URL } from "@/lib/config";
+import { CACHE_REVALIDATE_HOUR, SITE_URL } from "@/lib/config";
+import { ttlCached } from "@/lib/utils";
 
 const BASE_URL = SITE_URL;
 
@@ -16,8 +17,12 @@ const staticRoutes: MetadataRoute.Sitemap = [
   { url: `${BASE_URL}/terms`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.3 },
 ];
 
+// Every card's slug, held for an hour: crawlers fetch the sitemap often, and its
+// card rows only change once a night (the scrape and the Scryfall import).
+const cardSlugs = ttlCached(getCardSlugsForSitemap, CACHE_REVALIDATE_HOUR * 1000);
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const cards = await getCardSlugsForSitemap();
+  const cards = await cardSlugs();
   const cardUrls: MetadataRoute.Sitemap = cards.map((c) => ({
     url: `${BASE_URL}/cards/${c.slug}`,
     lastModified: c.updated_at,

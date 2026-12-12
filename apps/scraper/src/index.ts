@@ -23,6 +23,16 @@ import { logger } from "./lib/logger.js";
 
 const log = logger.child({ component: "scheduler" });
 
+/** Run one scheduled job, logging its start and any failure; a failed job never stops the service. */
+async function runLogged(started: string, failed: string, job: () => Promise<unknown>): Promise<void> {
+  log.info(started);
+  try {
+    await job();
+  } catch (err) {
+    log.error({ err }, failed);
+  }
+}
+
 async function main(): Promise<void> {
   log.info("Scrymarket scraper service starting");
 
@@ -40,51 +50,22 @@ async function main(): Promise<void> {
 
   const cronOptions = { timezone: CRON_TIMEZONE };
 
-  cron.schedule(CRON_SCRYFALL, async () => {
-    log.info("Scryfall cron — running Scryfall import");
-    try {
-      await runScryfallImport();
-    } catch (err) {
-      log.error({ err }, "Scryfall import failed");
-    }
-  }, cronOptions);
+  cron.schedule(CRON_SCRYFALL, () =>
+    runLogged("Scryfall cron — running Scryfall import", "Scryfall import failed", runScryfallImport), cronOptions);
 
-  cron.schedule(CRON_STORES, async () => {
-    log.info("Stores cron — running store scrapers");
-    try {
-      await runAllStores();
-    } catch (err) {
-      log.error({ err }, "Store scrape failed");
-    }
-  }, cronOptions);
+  cron.schedule(CRON_STORES, () =>
+    runLogged("Stores cron — running store scrapers", "Store scrape failed", runAllStores), cronOptions);
 
-  cron.schedule(CRON_EBAY, async () => {
-    log.info("eBay cron — running eBay AU import");
-    try {
-      await runEbayImport();
-    } catch (err) {
-      log.error({ err }, "eBay import failed");
-    }
-  }, cronOptions);
+  cron.schedule(CRON_EBAY, () =>
+    runLogged("eBay cron — running eBay AU import", "eBay import failed", runEbayImport), cronOptions);
 
   cron.schedule(CRON_MARKET, async () => {
     // set_card_daily first, and deliberately outside the MARKET_STATS_ENABLED gate:
     // it is the one incremental pass, and the card detail price chart reads it.
     // computeMarketStats() below still self-gates, so the expensive whole-table
     // pass stays paused.
-    log.info("Market cron — refreshing set_card_daily");
-    try {
-      await refreshSetCardDaily();
-    } catch (err) {
-      log.error({ err }, "set_card_daily refresh failed");
-    }
-
-    log.info("Market cron — computing market stats");
-    try {
-      await computeMarketStats();
-    } catch (err) {
-      log.error({ err }, "Market stats computation failed");
-    }
+    await runLogged("Market cron — refreshing set_card_daily", "set_card_daily refresh failed", refreshSetCardDaily);
+    await runLogged("Market cron — computing market stats", "Market stats computation failed", computeMarketStats);
   }, cronOptions);
 
   log.info(

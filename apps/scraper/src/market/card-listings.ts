@@ -14,6 +14,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "../lib/db.js";
 import { logger } from "../lib/logger.js";
+import { sleep } from "../lib/utils.js";
 
 const log = logger.child({ component: "card-listings" });
 
@@ -26,7 +27,6 @@ function isLockTimeout(err: unknown): boolean {
   return (e?.code ?? e?.cause?.code) === "55P03"; // lock_not_available
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Rebuilds card_listings from store_prices and swaps it in.

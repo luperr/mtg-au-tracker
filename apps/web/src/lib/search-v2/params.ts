@@ -10,13 +10,13 @@
 
 import type { SearchRefinement } from "../analytics.js";
 
-export const SEARCH_VIEWS = ["card", "printing", "listings"] as const;
+const SEARCH_VIEWS = ["card", "printing", "listings"] as const;
 export type SearchView = (typeof SEARCH_VIEWS)[number];
-export const DEFAULT_VIEW: SearchView = "printing";
+const DEFAULT_VIEW: SearchView = "printing";
 
 export const SEARCH_SORTS = ["price_asc", "price_desc", "name", "set"] as const;
 export type SearchSort = (typeof SEARCH_SORTS)[number];
-export const DEFAULT_SORT: SearchSort = "price_asc";
+const DEFAULT_SORT: SearchSort = "price_asc";
 
 export const FACET_KEYS = ["store", "set", "condition", "finish", "treatment"] as const;
 export type FacetKey = (typeof FACET_KEYS)[number];

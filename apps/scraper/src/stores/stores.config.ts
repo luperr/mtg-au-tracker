@@ -4,9 +4,8 @@
  * ## Adding a new Shopify store — checklist
  *
  * 1. Add an entry to STORE_REGISTRY below, with a `shopify: { collectionHandle }` block.
- * 2. Add to package.json for manual testing (e.g. "scrape:newstore": "tsx src/stores/run-store.ts new_store").
- * 3. Run seed:  docker compose run --rm scraper pnpm --filter @mtg-au/scraper seed
- * 4. Test run: docker compose run --rm scraper pnpm --filter @mtg-au/scraper scrape:stores
+ * 2. Run seed:  docker compose run --rm scraper pnpm --filter @mtg-au/scraper seed
+ * 3. Test run: docker compose run --rm scraper pnpm --filter @mtg-au/scraper scrape:store new_store
  *
  * No scraper code changes are needed for Shopify stores. seedStores() (seed.ts)
  * and the web app's shipping fallback both derive from this file, so a store
@@ -305,7 +304,7 @@ export const STORE_REGISTRY: StoreConfig[] = [
  *
  * Disabled stores are excluded here, not just in the caller. runAllStores() re-reads
  * the gate from stores.scraper_enabled, but run-store.ts goes straight to SCRAPERS —
- * so leaving a disabled store in this list means `scrape:gamescube` happily scrapes a
+ * so leaving a disabled store in this list means `scrape:store games_cube` happily scrapes a
  * store marked disabled pending its owner's permission.
  */
 export function shopifyStores(): ShopifyStoreConfig[] {

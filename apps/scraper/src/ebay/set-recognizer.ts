@@ -82,6 +82,6 @@ export function recognizeSetFromDb(title: string, recognizer: SetRecognizer): st
   return null;
 }
 
-function escapeRegExp(s: string): string {
+export function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

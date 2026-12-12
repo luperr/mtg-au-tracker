@@ -24,7 +24,7 @@
 
 import type { ScrapedCard } from "@mtg-au/shared";
 import type { EbayItemSummary } from "./browse-client.js";
-import { emptySetRecognizer, recognizeSetFromDb, type SetRecognizer } from "./set-recognizer.js";
+import { emptySetRecognizer, escapeRegExp, recognizeSetFromDb, type SetRecognizer } from "./set-recognizer.js";
 
 // ── Skip filters ──────────────────────────────────────────────────────────────
 // Listings matching any of these patterns are not singles and should be skipped.
@@ -385,7 +385,7 @@ export function extractCardName(title: string, setName: string | null): string {
 
   // Remove the set name if we found one
   if (setName) {
-    name = name.replace(new RegExp(setName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "");
+    name = name.replace(new RegExp(escapeRegExp(setName), "gi"), "");
   }
 
   // Remove all noise patterns
