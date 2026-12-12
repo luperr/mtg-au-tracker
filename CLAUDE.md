@@ -451,12 +451,13 @@ Listing-grained search with a filter sidebar (store, set, condition, finish, tre
   printing, prefs (allowed conditions, excluded stores — eBay included — and max stores), stock caps,
   free-shipping thresholds, alternatives per store count, and the user's current listings re-priced
   server-side so "savings" is like for like (`null` when it isn't). Prefs filter in JS, not SQL,
-  because current listings at excluded stores still need pricing. Stock, Shopify variant ids and
-  thresholds read as null in the optimiser for now. The scrapers already write `store_prices.stock_qty`
-  (MTG Mate and CrystalCommerce, each variant's "N In Stock") and `variant_id` (Shopify, for
-  `/cart/<id>:<qty>` permalinks; no stock without an inventory scope), but the optimise route
-  only reads them from the release after the one adding the columns. Until then an old
-  scraper's `card_listings` rebuild during a deploy can swap in a table without them. Loki
+  because current listings at excluded stores still need pricing. `stock_qty` comes from MTG Mate
+  and CrystalCommerce (each variant's "N In Stock") and caps both the plan and the re-priced
+  current listing — savings are `null` when the current listing can't fill its line. Shopify can't
+  expose stock without an inventory scope, so its listings carry only `variant_id` (for
+  `/cart/<id>:<qty>` permalinks) and buying more than one is flagged stock unconfirmed. Other
+  scrapers and eBay leave both null. Free-shipping thresholds read as null until `stores` carries
+  them. Loki
   `component="api-optimize"` logs `ms` per run (warn above 2s).
 
 ### `apps/web/src/app/BuyLink.tsx` + `apps/web/src/lib/affiliate.ts`

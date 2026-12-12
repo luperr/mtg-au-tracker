@@ -140,6 +140,15 @@ describe("buildResponse", () => {
     expect(res.savingsCents).toBeNull();
   });
 
+  it("caps the current listing at its stock, and has no savings when it can't fill the line", () => {
+    // The plan fills all 4 (1 at b, 3 at a); the current listing at b only has 1.
+    const scarce = offer("b", 100, { stockQty: 1 });
+    const { res } = run([line("c1", { qty: 4, current: { ...scarce, seenCents: 100 } })], { c1: [scarce, offer("a", 200)] }, stores);
+    expect(res.plan.totals.unitsFilled).toBe(4);
+    expect(res.current.totals.unitsFilled).toBe(1);
+    expect(res.savingsCents).toBeNull();
+  });
+
   it("names the stores in each alternative", () => {
     const { res } = run(
       [line("c1"), line("c2")],
