@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { applyPlan, itemQty, listStores, listTotals, parseSavedPrefs, requestPrefs, toLines, withPlan } from "./want-list";
 import { MAX_STORES_CAP } from "../config";
+import { parseOptimiseRequest } from "./request";
 import { offer } from "./test-fixtures";
 import type { WantListItem } from "../want-list-item";
 import type { OptimiseResponse, PlanUnit } from "./types";
@@ -32,6 +33,21 @@ function response(units: (Pick<PlanUnit, "lineId" | "qty" | "offer"> & Partial<P
 }
 
 describe("toLines", () => {
+  it("sends an older saved item, with no condition or url, as a valid current listing", () => {
+    const legacy = item("legacy");
+    Reflect.deleteProperty(legacy, "condition");
+    Reflect.deleteProperty(legacy, "url");
+    const lines = toLines([legacy]);
+    expect(lines[0].current).toMatchObject({ condition: null, url: null, seenCents: 110 });
+    expect(parseOptimiseRequest(JSON.parse(JSON.stringify({ lines })))).not.toHaveProperty("error");
+  });
+
+  it.each([{ storeId: "" }, { priceAud: NaN }, { priceAud: Infinity }, { priceAud: -1 }, { priceAud: Number.MAX_SAFE_INTEGER }])(
+    "sends no current listing for an item with %o, keeping the line", (o) => {
+      const [line] = toLines([item("x", { ...o, printingMode: "exact", qty: 2 })]);
+      expect(line).toMatchObject({ current: null, printing: "exact", printingId: "p1", qty: 2 });
+    });
+
   it("defaults items to one copy of any printing, and sends the price seen in cents", () => {
     expect(toLines([item("1")])).toEqual([{
       lineId: "1", cardId: "card-1", cardName: "Card 1", qty: 1, printing: "any", printingId: "p1",

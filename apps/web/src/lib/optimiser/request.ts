@@ -29,27 +29,33 @@ function parseLine(raw: unknown): OptimiseLine | string {
   }
   if (printing === "exact" && !printingId) return "An exact line needs a printingId";
 
-  let parsedCurrent: OptimiseLine["current"] = null;
-  if (current !== undefined && current !== null) {
-    if (
-      !isObject(current) || !isNonEmptyString(current.printingId) || !isNonEmptyString(current.storeId)
-      || !isNullableString(current.condition) || !isNullableString(current.url) || !isCents(current.seenCents)
-    ) {
-      return "current must be { printingId, storeId, condition, url, seenCents }";
-    }
-    parsedCurrent = {
-      printingId: current.printingId,
-      storeId: current.storeId,
-      condition: current.condition,
-      url: current.url,
-      seenCents: current.seenCents,
-    };
-  }
+  const parsedCurrent = current === undefined || current === null ? null : parseCurrent(current);
+  if (typeof parsedCurrent === "string") return parsedCurrent;
 
   return {
     lineId, cardId, cardName, qty, printing,
     printingId: printingId ?? null,
     current: parsedCurrent,
+  };
+}
+
+/**
+ * A line's current listing, or an error message. Exported so the client builds
+ * `current` against the same rules (`toLines()`), rather than a copy that can drift.
+ */
+export function parseCurrent(current: unknown): NonNullable<OptimiseLine["current"]> | string {
+  if (
+    !isObject(current) || !isNonEmptyString(current.printingId) || !isNonEmptyString(current.storeId)
+    || !isNullableString(current.condition) || !isNullableString(current.url) || !isCents(current.seenCents)
+  ) {
+    return "current must be { printingId, storeId, condition, url, seenCents }";
+  }
+  return {
+    printingId: current.printingId,
+    storeId: current.storeId,
+    condition: current.condition,
+    url: current.url,
+    seenCents: current.seenCents,
   };
 }
 
