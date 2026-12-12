@@ -260,6 +260,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "archivum_custodio", name: "Archivum Custodio", baseUrl: "https://archivumcustodio.com", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 6.0, shopify: { collectionHandle: "buy-singles" },
   },
+  {
+    // $8 is their "Standard Singles" rate, 60 singles or fewer (shipping policy, Dec 2026).
+    id: "games_arena_88", name: "88 Games Arena", baseUrl: "https://www.88gamesarena.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 8.0, shopify: { collectionHandle: "mtg-singles-australia-88-games-arena" },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
