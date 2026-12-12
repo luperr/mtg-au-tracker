@@ -23,6 +23,24 @@ export function totalQty(items: Pick<WantListItem, "qty">[]): number {
   return items.reduce((n, i) => n + itemQty(i), 0);
 }
 
+/**
+ * The item's listing as the engine's `current`, or null when it can't be one. Items come
+ * from localStorage: older ones lack `condition`/`url` (undefined, which JSON drops and the
+ * API then rejects), and a card can be saved with no store or a bad price. One such item
+ * used to 400 the whole basket; now it just has nothing to compare savings against.
+ */
+function currentListing(item: WantListItem): OptimiseLine["current"] {
+  const seenCents = toCents(item.priceAud);
+  if (!item.printingId || !item.storeId || !Number.isSafeInteger(seenCents) || seenCents < 0) return null;
+  return {
+    printingId: item.printingId,
+    storeId: item.storeId,
+    condition: typeof item.condition === "string" ? item.condition : null,
+    url: typeof item.url === "string" ? item.url : null,
+    seenCents,
+  };
+}
+
 /** One engine line per want-list item, with its listing as the line's current one. */
 export function toLines(items: WantListItem[]): OptimiseLine[] {
   return items.map((item) => ({
@@ -32,13 +50,7 @@ export function toLines(items: WantListItem[]): OptimiseLine[] {
     qty: itemQty(item),
     printing: item.printingMode ?? "any",
     printingId: item.printingId,
-    current: {
-      printingId: item.printingId,
-      storeId: item.storeId,
-      condition: item.condition,
-      url: item.url,
-      seenCents: toCents(item.priceAud),
-    },
+    current: currentListing(item),
   }));
 }
 
@@ -72,7 +84,7 @@ export function listStores(items: WantListItem[], flatCents: (storeId: string) =
   for (const item of items) {
     let store = stores.get(item.storeId);
     if (!store) {
-      const flat = flatCents(item.storeId);
+      const flat = item.storeId ? flatCents(item.storeId) : null;
       store = {
         storeId: item.storeId, storeName: item.storeName, kind: flat === null ? "per-item" : "flat", items: [],
         subtotalCents: 0, postageCents: flat ?? 0, postageWaived: false, freeShippingGapCents: null, estimated: true,
