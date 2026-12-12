@@ -16,6 +16,7 @@
 
 import { getAccessToken, MARKETPLACE_ID } from "./oauth.js";
 import { logger } from "../lib/logger.js";
+import { sleep } from "../lib/utils.js";
 import {
   EBAY_MTG_CATEGORY_ID,
   EBAY_PAGE_SIZE,
@@ -74,7 +75,6 @@ interface SearchResponse {
   offset: number;
 }
 
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
  * Fetch one page from the eBay Browse API with retry on 429.

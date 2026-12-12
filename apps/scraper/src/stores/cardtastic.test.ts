@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { parseSetCategories, parseRecordCount, parsePrice, parseProductPage } from "./cardtastic.js";
+import { parseSetCategories, parseRecordCount, parseProductPage } from "./cardtastic.js";
+import { parsePrice } from "../lib/utils.js";
 
 // Trimmed from the real singles category page: the breadcrumb, then the
 // per-set tile grid (each tile links twice — image and heading).

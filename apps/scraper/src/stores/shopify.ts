@@ -57,9 +57,6 @@ import { parseSetSlashCollectorTitle } from "./title-parsers/set-slash-collector
 import { logger } from "../lib/logger.js";
 import { ART_CARD } from "../matching/card-matcher.js";
 
-export { parseProductTitle, isSkippedVariant } from "./title-parsers/standard.js";
-export { parseSkuData } from "./sku-parser.js";
-
 // Gameology encodes foil in tags: "Printing_Non-Foil" or "Printing_Foil".
 // Mega Games (and others) use plain "Foil" / "Non-Foil" tags.
 //

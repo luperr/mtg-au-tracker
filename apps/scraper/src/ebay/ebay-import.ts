@@ -37,6 +37,7 @@ import type { EbayItemSummary } from "./browse-client.js";
 import { logger } from "../lib/logger.js";
 import { computeMarketStats } from "../market/compute-market-stats.js";
 import { rebuildCardListings } from "../market/card-listings.js";
+import { buildPriceRow, buildHistoryRow, buildUnmatchedRow } from "../lib/price-rows.js";
 
 const log = logger.child({ component: "ebay-import" });
 
@@ -208,32 +209,11 @@ function processItem(
   const result = matcher.match(card);
 
   if (result.printingId) {
-    cardPrices.push({
-      printingId: result.printingId,
-      storeId: EBAY_STORE_ID,
-      priceAud: card.price,
-      shippingAud: card.shippingCost ?? null,
-      priceType: card.priceType,
-      condition: card.condition,
-      inStock: card.inStock,
-      url: card.sourceUrl,
-    });
-    batches.history.push({
-      printingId: result.printingId,
-      storeId: EBAY_STORE_ID,
-      priceAud: card.price,
-      priceType: card.priceType,
-      recordedAt: today,
-    });
+    cardPrices.push(buildPriceRow(EBAY_STORE_ID, card, result.printingId));
+    batches.history.push(buildHistoryRow(EBAY_STORE_ID, card, result.printingId, today));
     stats.matched++;
   } else {
-    batches.unmatched.push({
-      storeId: EBAY_STORE_ID,
-      rawName: card.rawName,
-      rawSetName: card.setName,
-      rawPrice: card.price,
-      sourceUrl: card.sourceUrl,
-    });
+    batches.unmatched.push(buildUnmatchedRow(EBAY_STORE_ID, card));
     stats.unmatched++;
   }
 }

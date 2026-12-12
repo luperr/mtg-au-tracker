@@ -30,6 +30,7 @@ import type { ScrapedCard } from "@mtg-au/shared";
 import { BaseScraper } from "./base-scraper.js";
 import { logger } from "../lib/logger.js";
 import { storeBaseUrl } from "./stores.config.js";
+import { parsePrice } from "../lib/utils.js";
 
 const CARDTASTIC_BASE_URL = storeBaseUrl("cardtastic");
 
@@ -70,12 +71,6 @@ export function parseSetCategories(html: string): SetCategory[] {
 export function parseRecordCount(html: string): number {
   const match = /id="ctl00_ctPublic_lblRecCount" value="(\d+)"/.exec(html);
   return match ? parseInt(match[1], 10) : 0;
-}
-
-/** "$1,299.00" → "1299.00". Returns null if no price is present. */
-export function parsePrice(raw: string): string | null {
-  const match = /\$\s*([\d,]+\.\d{2})/.exec(raw);
-  return match ? match[1].replace(/,/g, "") : null;
 }
 
 /** Parse one category page's product tiles into ScrapedCards. */
