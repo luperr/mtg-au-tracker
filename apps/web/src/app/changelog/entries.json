@@ -1,5 +1,9 @@
 [
   {
+    "date": "2026-12-27",
+    "text": "Security patches applied."
+  },
+  {
     "date": "2026-12-12",
     "text": "The want list optimiser now knows how many copies MTG Mate and The Games Cube have in stock, so it won't plan to buy more than a store has."
   },
