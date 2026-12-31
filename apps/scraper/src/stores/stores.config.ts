@@ -31,7 +31,8 @@ export interface ShopifyStoreConfig {
   //                        e.g. "Zenos yae Galvus (Borderless) 384 Rare FINAL FANTASY Foil NM/M"
   //   "flag-prefix"        "[FOIL] Mountain (Chocobo Track Foil) #481 - LAND FIC - Commander: FINAL FANTASY"
   //   "set-slash-collector" "Haru-Onna PLST/SOK-132" — Scryfall set + collector after the name
-  titleFormat?: "all-in-title" | "flag-prefix" | "set-slash-collector";
+  //   "dot-separated"      "Scalding Tarn (Extended Art) · Modern Horizons 2 · Foil"; condition from the "cond-nm" tag
+  titleFormat?: "all-in-title" | "flag-prefix" | "set-slash-collector" | "dot-separated";
   // true: variants represent physical store locations (e.g. "Bendigo", "Geelong"),
   // not condition/foil. Collapse per-foil-type; condition implied NM; foil from SKU;
   // inStock = true if any location variant is available. (GUF-style stores.)
@@ -295,6 +296,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     // No flat rate published (Dec 2026). $6 is an estimate.
     id: "steel_city_games", name: "Steel City Games", baseUrl: "https://www.steelcitygames.com.au", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 6.0, shopify: { collectionHandle: "magic-the-gathering-singles" },
+  },
+  {
+    // Untracked letter: A$4, free from A$20 (shipping policy, Dec 2026).
+    id: "cards_on_cards_on_cards", name: "Cards on Cards on Cards", baseUrl: "https://cardsoncardsoncards.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 4.0, shopify: { collectionHandle: "magic-the-gathering", titleFormat: "dot-separated" },
   },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
