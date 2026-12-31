@@ -52,6 +52,7 @@ import {
 import { parseSkuData } from "./sku-parser.js";
 import { parseStandardTitle } from "./title-parsers/standard.js";
 import { parseAllInTitleFormat } from "./title-parsers/all-in-title.js";
+import { parseDotSeparatedTitle } from "./title-parsers/dot-separated.js";
 import { parseFlagPrefixTitle } from "./title-parsers/flag-prefix.js";
 import { parseSetSlashCollectorTitle } from "./title-parsers/set-slash-collector.js";
 import { logger } from "../lib/logger.js";
@@ -184,6 +185,7 @@ export function isTokenOrEmblem(product: ShopifyProduct): boolean {
 const DIALECT_PARSERS: Partial<Record<NonNullable<ShopifyStoreConfig["titleFormat"]>, (p: ShopifyProduct) => DialectTitleResult | null>> = {
   "flag-prefix": parseFlagPrefixTitle,
   "set-slash-collector": parseSetSlashCollectorTitle,
+  "dot-separated": parseDotSeparatedTitle,
 };
 
 export function mapProduct(product: ShopifyProduct, config: ShopifyStoreConfig): ScrapedCard[] {
