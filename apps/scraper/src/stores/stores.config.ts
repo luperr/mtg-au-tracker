@@ -370,6 +370,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "deck_forge", name: "Deck Forge", baseUrl: "https://deckforge.com.au", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 6.00, shopify: { collectionHandle: "magic-the-gathering-in-stock" },
   },
+  {
+    // Standard tracked shipping $5.50 (shipping page, Jan 2027).
+    id: "card_armada", name: "Card Armada", baseUrl: "https://thecardarmada.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 5.50, shopify: { collectionHandle: "mtg-singles" },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
