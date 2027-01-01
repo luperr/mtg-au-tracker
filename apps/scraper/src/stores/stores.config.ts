@@ -380,6 +380,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "rnr_hobbies", name: "R&R Hobbies", baseUrl: "https://www.rnrhobbies.com.au", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 14.50, shopify: { collectionHandle: "mtg-singles" },
   },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "jenes_mtg", name: "Jene's MTG", baseUrl: "https://jenesmtg.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: null },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
