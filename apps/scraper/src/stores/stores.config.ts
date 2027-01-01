@@ -385,6 +385,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "jenes_mtg", name: "Jene's MTG", baseUrl: "https://jenesmtg.com.au", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 6.00, shopify: { collectionHandle: null },
   },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "manacat", name: "ManaCat", baseUrl: "https://manacat.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: null, productType: "MTG Single" },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
