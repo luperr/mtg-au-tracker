@@ -91,6 +91,12 @@ export function isSkippedVariant(title: string): boolean {
   return SKIP_VARIANT_KEYWORDS.some((kw) => lower.includes(kw));
 }
 
+/** A bracket holding a treatment or finish where a set name could be: "(Extended Art)". */
+function isTreatment(text: string): boolean {
+  const lower = text.trim().toLowerCase();
+  return lower === "borderless" || SKIP_VARIANT_KEYWORDS.includes(lower) || /\bfoil\b/.test(lower);
+}
+
 // ── LotR Commander "named land" detection ─────────────────────────────────────
 // Some stores list LotR alternative-name cards as e.g.:
 //   "Helm's Deep - Shinka, the Bloodsoaked Keep - The LotR: Commander"
@@ -136,9 +142,10 @@ export interface StandardTitleResult {
  * Crit Hit rule below but in parentheses, and it must be read before the dash rule,
  * whose first " - " lands inside the parenthetical.
  * ManaCat writes the same pair with a hash: "Ranger's Hawk (AFR #37)".
- * The "/249" on The List cards is the set size, not part of the number.
+ * The "/249" on The List cards is the set size, not part of the number, and their
+ * number can carry the original set: "(PLST #JUD-78)".
  */
-const PAREN_SET_COLLECTOR = /\(([A-Z0-9]{2,6})\s*[-#]\s*(\d{1,4}[a-z]?)(?:\/\d+)?\)/i;
+const PAREN_SET_COLLECTOR = /\(([A-Z0-9]{2,6})\s*[-#]\s*((?:[A-Z0-9]{2,5}-)?\d{1,4}[a-z]?)(?:\/\d+)?\)/i;
 
 /**
  * Chromatic style: "Karador, Ghost Chieftain 342/451 (Commander Masters)" and
@@ -164,7 +171,7 @@ const TRAILING_RARITY_FINISH = new Set([
  * ManaCat brackets it: "[Foil] Sandskitter Outrider (TDM #89)".
  * Otherwise uppercase only — "Foil" is a real card name (Prophecy), and it is title-cased.
  */
-const FINISH_PREFIX = /^(?:(ETCHED )?FOIL|\[Foil\])\s+/;
+const FINISH_PREFIX = /^(?:(?:ETCHED )?FOIL|\[(?:Foil|Foil Etched|Etched Foil)\])\s+/;
 
 /**
  * Store title shapes that carry the same fields as the collector-before-set form
@@ -173,11 +180,12 @@ const FINISH_PREFIX = /^(?:(ETCHED )?FOIL|\[Foil\])\s+/;
  */
 const TITLE_REWRITES: [RegExp, string][] = [
   // Deck Forge: "Wary Thespian (235) (Foundations) (Foil)"
-  [/^(.+) \((\d{1,4}[a-z]?)\) \(([^()]+)\)(?: \(([^()]*foil[^()]*)\))?$/i, "$1 $2 ($3) - $4"],
+  [/^(.+) \((\d{1,4}[a-z]?)\) \(((?:[^()]|\([^()]*\))+)\)(?: \(([^()]*foil[^()]*)\))?$/i, "$1 $2 ($3) - $4"],
   // Card Armada: "Ultron Drone 253 Common | Marvel Super Heroes"
-  [/^(.+) (\d{1,4}[a-z]?) (?:common|uncommon|rare|mythic|mythic rare|land|special) \| (.+)$/i, "$1 $2 ($3)"],
-  // Jene's MTG: "Fury Sliver|Time Spiral|157", "Cowabunga!|…|113 - FOIL | Traditional Foil"
-  [/^([^|]+?) ?\| ?([^|]+?) ?\| ?(\d{1,4}[a-z]?)(?: ?[-|] ?(.+))?$/i, "$1 $3 ($2) - $4"],
+  [/^(.+?)(?: \(\))? (\d{1,4}[a-z]?) (?:common|uncommon|rare|mythic|mythic rare|land|special|promo) \| (.+)$/i, "$1 $2 ($3)"],
+  // Jene's MTG: "Fury Sliver|Time Spiral|157", "Bloom Tender|The List|EVE-66",
+  // "Cowabunga!|…|113 - FOIL | Traditional Foil"
+  [/^([^|]+?) ?\| ?([^|]+?) ?\| ?((?:[A-Z0-9]{2,5}-)?\d{1,4}[a-z]?)(?: ?[-|] ?(.+))?$/i, "$1 $3 ($2) - $4"],
 ];
 
 function rewriteTitle(title: string): string {
@@ -194,7 +202,7 @@ export function parseStandardTitle(product: ShopifyProduct): StandardTitleResult
     const rest = product.title.slice(finishPrefix[0].length);
     const parsed = parseStandardTitle({ ...product, title: rest });
     // "FOIL Azorius Signet (Foil Etched) (SLD-286)" is etched — the prefix alone undersells it.
-    const etched = finishPrefix[1] !== undefined || /\bfoil etched\b|\betched foil\b/i.test(rest);
+    const etched = /etched/i.test(finishPrefix[0]) || /\bfoil etched\b|\betched foil\b/i.test(rest);
     return parsed && { ...parsed, titleFinish: parsed.titleFinish ?? (etched ? "etched" : "foil") };
   }
 
@@ -229,7 +237,7 @@ export function parseStandardTitle(product: ShopifyProduct): StandardTitleResult
   // Standalone collector number before a trailing set parenthetical, e.g.
   // "Karador, Ghost Chieftain 342/451 (Commander Masters)  - Foil".
   const collectorBeforeSet = COLLECTOR_BEFORE_SET_PAREN.exec(rewriteTitle(product.title.trim()));
-  if (collectorBeforeSet && !skuData.setCode) {
+  if (collectorBeforeSet && !skuData.setCode && !isTreatment(collectorBeforeSet[3])) {
     // Only a suffix that names a finish overrides the variant axes; "- Near Mint"
     // must leave them alone, so this stays null unless the title actually says so.
     const suffix = collectorBeforeSet[4] ?? "";

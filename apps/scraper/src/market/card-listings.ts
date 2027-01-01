@@ -58,6 +58,8 @@ export async function rebuildCardListings(reason: string): Promise<void> {
                sp.variant_id, sp.stock_qty
         FROM store_prices sp
         JOIN printings p ON p.id = sp.printing_id
+        -- A disabled store's last prices stay in store_prices but must not be shown.
+        JOIN stores s ON s.id = sp.store_id AND s.scraper_enabled
         ORDER BY p.card_id, sp.printing_id, sp.id
       `);
       // CREATE TABLE AS drops NOT NULL; restore it (one scan) so the table matches schema.ts.

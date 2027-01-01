@@ -319,10 +319,11 @@ describe("mapProduct — shared store conventions", () => {
   });
 
   it("reads the printing from the variant, and its condition when one is given (Moon MTG)", () => {
-    const cards = mapProduct(listing("Stun", "Printing", "10E 240 Foil", "PLST CSP-111", "TMP 207 [LP]"), config);
+    const cards = mapProduct(listing("Stun", "Printing", "10E 240 Foil", "PLST CSP-111", "TMP 207 [LP]", "SLD 123 Surge Foil [HP]", "PDSK 176P [NM]"), config);
     expect(cards.map((c) => [c.setCode, c.collectorNumber, c.finish])).toEqual([
       ["10e", "240", "foil"],
       ["plst", "CSP-111", "nonfoil"],
+      ["pdsk", "176p", "nonfoil"],
     ]);
   });
 
@@ -333,5 +334,6 @@ describe("mapProduct — shared store conventions", () => {
 
   it("skips a title tagged with another language", () => {
     expect(mapProduct(listing("Daze (Borderless) (SOA #80) (Japanese)", "Title", "Near Mint"), config)).toEqual([]);
+    expect(mapProduct(listing("Return to the Ranks (JP Alternate Art) [Secrets of Strixhaven: Mystical Archive]", "Title", "Near Mint"), config)).toEqual([]);
   });
 });

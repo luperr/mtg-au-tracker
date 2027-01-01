@@ -56,6 +56,17 @@ export function parseSkuData(sku: string | null | undefined): SkuData {
     };
   }
 
+  // Format E: MTG-EN-SET-COLLECTOR-FINISH-CONDITION  e.g. "MTG-EN-SOA-34-NO-1"
+  // Before Format B, which would read "MTG-EN-40K-319-FO-1" as set EN, number 40K.
+  const formatE = sku.match(/^MTG-EN-([A-Z0-9]{2,6})-((?:[A-Z0-9]{2,5}-)?\d{1,4}[a-z]?)-([A-Z]+)-\d+$/i);
+  if (formatE) {
+    return {
+      setCode: formatE[1].toLowerCase(),
+      collectorNumber: unpadCollector(formatE[2]),
+      isFoil: !NON_FOIL_FINISHES.has(formatE[3].toUpperCase()),
+    };
+  }
+
   // Format B: MTG-SET-COLLECTOR-RANDOMSUFFIX  e.g. "MTG-TLA-336-01WREUQWQQ"
   const formatB = sku.match(/^MTG-([A-Z0-9]{2,6})-(\d{1,4}[a-z]?)-(?:.*-(nonfoil|foil)$)?/i);
   if (formatB) {
@@ -63,16 +74,6 @@ export function parseSkuData(sku: string | null | undefined): SkuData {
       setCode: formatB[1].toLowerCase(),
       collectorNumber: unpadCollector(formatB[2]),
       isFoil: formatB[3] ? formatB[3].toLowerCase() === "foil" : null,
-    };
-  }
-
-  // Format E: MTG-EN-SET-COLLECTOR-FINISH-CONDITION  e.g. "MTG-EN-SOA-34-NO-1"
-  const formatE = sku.match(/^MTG-EN-([A-Z0-9]{2,6})-(\d{1,4}[a-z]?)-([A-Z]+)-\d+$/i);
-  if (formatE) {
-    return {
-      setCode: formatE[1].toLowerCase(),
-      collectorNumber: unpadCollector(formatE[2]),
-      isFoil: !NON_FOIL_FINISHES.has(formatE[3].toUpperCase()),
     };
   }
 

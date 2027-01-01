@@ -127,6 +127,9 @@ describe("parseSkuData", () => {
 
   it("parses Format E (ScryPOS)", () => {
     expect(parseSkuData("MTG-EN-SOA-34-NO-1")).toEqual({ setCode: "soa", collectorNumber: "34", isFoil: false });
+    expect(parseSkuData("MTG-EN-40K-319-FO-1")).toEqual({ setCode: "40k", collectorNumber: "319", isFoil: true });
+    expect(parseSkuData("MTG-EN-10E-240-NO-1")).toEqual({ setCode: "10e", collectorNumber: "240", isFoil: false });
+    expect(parseSkuData("MTG-EN-PLST-JUD-78-NO-1")).toEqual({ setCode: "plst", collectorNumber: "JUD-78", isFoil: false });
     expect(parseSkuData("MTG-EN-SOA-34-FO-1")).toEqual({ setCode: "soa", collectorNumber: "34", isFoil: true });
   });
 });

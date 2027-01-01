@@ -57,7 +57,7 @@ import { parseFlagPrefixTitle } from "./title-parsers/flag-prefix.js";
 import { parseSetSlashCollectorTitle } from "./title-parsers/set-slash-collector.js";
 import { logger } from "../lib/logger.js";
 import { ART_CARD } from "../matching/card-matcher.js";
-import { OTHER_LANGUAGE } from "../lib/utils.js";
+import { OTHER_LANGUAGE, unpadCollector } from "../lib/utils.js";
 
 // Gameology encodes foil in tags: "Printing_Non-Foil" or "Printing_Foil".
 // Mega Games (and others) use plain "Foil" / "Non-Foil" tags.
@@ -178,16 +178,22 @@ export function isTokenOrEmblem(product: ShopifyProduct): boolean {
   return false;
 }
 
-/** "Daze (Borderless) (SOA #80) (Japanese)" — would price the English printing. */
+/**
+ * "Daze (Borderless) (SOA #80) (Japanese)", or a Mystical Archive "(JP Alternate Art)" —
+ * either would price the English printing.
+ */
 function isForeignTitle(title: string): boolean {
-  return OTHER_LANGUAGE.test(/\(([^()]+)\)$/.exec(title.trim())?.[1] ?? "");
+  return /\b(?:JP|Japanese) Alternate Art\b/i.test(title) ||
+    OTHER_LANGUAGE.test(/\(([^()]+)\)$/.exec(title.trim())?.[1] ?? "");
 }
 
 /**
  * Moon MTG names the printing in the variant, under a bare card-name title:
- * "M3C 32 Foil", "PLST CSP-111", "10E 240 [LP]".
+ * "M3C 32 Foil", "PLST CSP-111", "10E 240 [LP]". The condition is read on its own, so a
+ * played card is never taken as NM because the rest of its title is unusual.
  */
-const VARIANT_PRINTING = /^([A-Z0-9]{3,6}) ((?:[A-Z0-9]+-)?\d+[a-z★]?)(?: (?:Foil|Etched))?(?: \[([A-Z]+)\])?$/;
+const VARIANT_PRINTING = /^([A-Z0-9]{3,6}) ((?:[A-Z0-9]+-)?\d+[A-Za-z★]?)(?= |$)/;
+const VARIANT_CONDITION = /\[([A-Z]+)\]$/;
 
 // ── Product → ScrapedCard[] ───────────────────────────────────────────────────
 
@@ -292,8 +298,9 @@ export function mapProduct(product: ShopifyProduct, config: ShopifyStoreConfig):
     if (isNaN(priceNum) || priceNum <= 0) continue;
 
     const { condition, isFoil: variantFoil, finish: variantFinish } = parseVariant(variant, product.options);
+    const bracketed = VARIANT_CONDITION.exec(variant.title);
+    if (condition !== "NM" || (bracketed && normaliseCondition(bracketed[1]) !== "NM")) continue;
     const printing = VARIANT_PRINTING.exec(variant.title);
-    if (condition !== "NM" || printing?.[3]) continue;
 
     // skuFoil comes from the first variant's SKU. Re-read it per variant: a product
     // can hold both finishes (The Games District lists NF and FO variants under one
@@ -313,7 +320,7 @@ export function mapProduct(product: ShopifyProduct, config: ShopifyStoreConfig):
       rawName: cardName,
       setCode: printing?.[1].toLowerCase() ?? setCode,
       setName,
-      collectorNumber: printing?.[2] ?? collectorNumber,
+      collectorNumber: printing ? unpadCollector(printing[2]) : collectorNumber,
       price: priceNum.toFixed(2),
       priceType: "sell",
       condition,
