@@ -27,6 +27,7 @@ export interface ScryfallCard {
   set_name: string;
   released_at: string;           // ISO date string e.g. "2022-09-09"
   collector_number: string;
+  flavor_name?: string;          // the name printed on a reskin; on the faces for a DFC
   rarity: string;
   finishes: string[];            // e.g. ["nonfoil", "foil"]
   border_color?: string;         // "black" | "white" | "borderless" | "silver" | "gold"
@@ -36,6 +37,8 @@ export interface ScryfallCard {
   promo_types?: string[];        // ["serialized"] | ["surgefoil"] | ...
   image_uris?: { normal?: string };
   card_faces?: Array<{           // double-faced cards store images here
+    name?: string;
+    flavor_name?: string;
     image_uris?: { normal?: string };
   }>;
   scryfall_uri: string;
@@ -66,6 +69,7 @@ export interface PrintingRow {
   setName: string;
   releasedAt: string;   // ISO date string "YYYY-MM-DD" — when the set was released
   collectorNumber: string;
+  flavorName: string | null;    // printed name on a reskin — see getFlavorName()
   rarity: string;
   isFoil: boolean;
   finish: "nonfoil" | "foil" | "etched";
@@ -156,6 +160,17 @@ function getImageUris(card: ScryfallCard): { front: string | null; back: string 
   };
 }
 
+/**
+ * The name printed on a reskin, or null. A double-faced card carries one per face, joined
+ * the way Scryfall joins its oracle name ("Dracula the Voyager // Casket of Native Earth").
+ */
+function getFlavorName(card: ScryfallCard): string | null {
+  if (card.flavor_name?.trim()) return card.flavor_name.trim();
+  const faces = card.card_faces ?? [];
+  if (!faces.some((f) => f.flavor_name?.trim())) return null;
+  return faces.map((f) => f.flavor_name?.trim() || f.name).filter(Boolean).join(" // ");
+}
+
 export function transform(card: ScryfallCard): {
   cardRow: CardRow;
   printingRows: PrintingRow[];
@@ -174,6 +189,7 @@ export function transform(card: ScryfallCard): {
   const { front: imageUri, back: imageUriBack } = getImageUris(card);
   const printingRows: PrintingRow[] = [];
   const treatment = deriveTreatment(card);
+  const flavorName = getFlavorName(card);
 
   for (const f of card.finishes) {
     const finish = f as "nonfoil" | "foil" | "etched";
@@ -193,6 +209,7 @@ export function transform(card: ScryfallCard): {
       setName: card.set_name,
       releasedAt: card.released_at,
       collectorNumber: card.collector_number,
+      flavorName,
       rarity: card.rarity,
       isFoil,
       finish,

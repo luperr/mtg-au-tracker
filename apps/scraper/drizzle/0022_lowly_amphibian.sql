@@ -1,0 +1,2 @@
+ALTER TABLE "printings" ADD COLUMN "flavor_name" text;--> statement-breakpoint
+CREATE INDEX "printings_flavor_name_trgm_idx" ON "printings" USING gin ("flavor_name" gin_trgm_ops) WHERE "printings"."flavor_name" IS NOT NULL;

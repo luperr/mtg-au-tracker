@@ -21,6 +21,7 @@ export async function GET(req: NextRequest) {
         p.set_name,
         p.set_code,
         p.collector_number,
+        p.flavor_name,
         p.rarity,
         p.is_foil,
         p.finish,

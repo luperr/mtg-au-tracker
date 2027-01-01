@@ -128,6 +128,9 @@ export const printings = pgTable(
     setName: text("set_name").notNull(),
     releasedAt: date("released_at").notNull().default("1993-01-01"),
     collectorNumber: text("collector_number").notNull(),
+    // The name printed on a reskin ("Godzilla, King of the Monsters" on Zilortha); null on a
+    // normal printing. For display and search only: the card keeps its oracle name.
+    flavorName: text("flavor_name"),
     rarity: text("rarity").notNull(),
     isFoil: boolean("is_foil").notNull().default(false),
     finish: text("finish").notNull().default("nonfoil"),           // "nonfoil" | "foil" | "etched"
@@ -148,6 +151,10 @@ export const printings = pgTable(
   (table) => [
     index("printings_card_id_idx").on(table.cardId),      // fast "all printings of card X" lookups
     index("printings_set_code_idx").on(table.setCode),
+    // Search by printed name. Partial: under 1% of printings have one.
+    index("printings_flavor_name_trgm_idx")
+      .using("gin", sql`${table.flavorName} gin_trgm_ops`)
+      .where(sql`${table.flavorName} IS NOT NULL`),
   ]
 );
 

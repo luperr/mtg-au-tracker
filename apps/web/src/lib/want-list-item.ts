@@ -10,6 +10,7 @@ export interface WantListItem {
   printingId: string;
   setName: string;
   setCode: string;
+  flavorName?: string | null;                // a reskin's printed name; older items won't have this
   rarity: string;
   isFoil: boolean;
   finish?: "nonfoil" | "foil" | "etched";   // optional: older localStorage items won't have this
@@ -36,6 +37,7 @@ export type WantListListing = {
   printingId: string;
   setName: string;
   setCode: string;
+  flavorName?: string | null;
   rarity: string;
   isFoil: boolean;
   finish?: "nonfoil" | "foil" | "etched";

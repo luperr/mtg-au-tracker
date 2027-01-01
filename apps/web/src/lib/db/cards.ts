@@ -58,6 +58,7 @@ export type PrintingRow = {
   set_code: string;
   set_name: string;
   collector_number: string;
+  flavor_name: string | null;
   rarity: string;
   is_foil: boolean;
   finish: string;
@@ -100,6 +101,8 @@ export type PrintingWithPrices = {
   setCode: string;
   setName: string;
   collectorNumber: string;
+  /** The name printed on a reskin, null on a normal printing. */
+  flavorName: string | null;
   rarity: string;
   isFoil: boolean;
   finish: "nonfoil" | "foil" | "etched";
@@ -324,6 +327,7 @@ export async function getPrintingsWithPrices(
       p.set_code,
       p.set_name,
       p.collector_number,
+      p.flavor_name,
       p.rarity,
       p.is_foil,
       p.finish,
@@ -357,6 +361,7 @@ export async function getPrintingsWithPrices(
         setCode: row.set_code,
         setName: row.set_name,
         collectorNumber: row.collector_number,
+        flavorName: row.flavor_name,
         rarity: row.rarity,
         isFoil: row.is_foil,
         finish: (row.finish as "nonfoil" | "foil" | "etched") ?? (row.is_foil ? "foil" : "nonfoil"),

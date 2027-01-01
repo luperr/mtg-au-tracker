@@ -231,3 +231,24 @@ describe("deriveTreatment", () => {
     expect(printingRows.map((p) => p.treatment)).toEqual(["borderless", "borderless"]);
   });
 });
+
+describe("transform — printed names", () => {
+  const flavorNameOf = (o: Partial<ScryfallCard>) => transform(baseCard(o)).printingRows.map((p) => p.flavorName);
+
+  it("puts a reskin's printed name on every finish", () => {
+    expect(flavorNameOf({ flavor_name: "Godzilla, King of the Monsters", finishes: ["nonfoil", "foil"] }))
+      .toEqual(["Godzilla, King of the Monsters", "Godzilla, King of the Monsters"]);
+  });
+
+  it("is null for a normal or blank name", () => {
+    expect(flavorNameOf({})).toEqual([null]);
+    expect(flavorNameOf({ flavor_name: "  " })).toEqual([null]);
+    expect(flavorNameOf({ card_faces: [{ name: "Delver of Secrets" }, { name: "Insectile Aberration" }] })).toEqual([null]);
+  });
+
+  it("joins the faces of a double-faced reskin", () => {
+    expect(flavorNameOf({ card_faces: [{ name: "Edgar", flavor_name: "Dracula" }, { name: "Coffin", flavor_name: "Casket" }] }))
+      .toEqual(["Dracula // Casket"]);
+    expect(flavorNameOf({ card_faces: [{ name: "Edgar", flavor_name: "Dracula" }, { name: "Coffin" }] })).toEqual(["Dracula // Coffin"]);
+  });
+});

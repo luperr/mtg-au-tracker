@@ -8,6 +8,7 @@ import { PricesTable } from "./PricesTable";
 import { ColorSymbols } from "@/app/ColorSymbols";
 import { TrendBadge } from "@/app/TrendBadge";
 import { fmtAUD } from "@/lib/utils";
+import { cardNames } from "@/lib/card-names";
 import { MTG_CARD_ASPECT_RATIO } from "@/lib/config";
 import { CardImage } from "@/app/CardImage";
 import { pillClass } from "@/app/Dropdown";
@@ -77,6 +78,13 @@ export function CardDetailView({
     window.history.replaceState(null, "", url);
   }
 
+  // Scoped to a reskin, the page is titled with the name on that card. Unscoped it's the
+  // card's own page, so it keeps the oracle name and lists what else it's printed as.
+  const names = cardNames(card.name, scopedPrinting?.flavorName);
+  const printedAs = useMemo(
+    () => [...new Set(printings.flatMap((p) => p.flavorName ?? []))].sort(),
+    [printings],
+  );
   const shownImage = (flipped ? displayPrinting?.imageUriBack : displayPrinting?.imageUri) ?? null;
 
   const snapshot = useMemo(() => {
@@ -151,7 +159,12 @@ export function CardDetailView({
         {/* Title + type/color block left, market snapshot right */}
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
           <div className="min-w-0">
-            <h1 className="text-2xl sm:text-3xl font-bold text-cream mb-1">{card.name}</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-cream mb-1">{names.primary}</h1>
+            {names.secondary ? (
+              <p className="text-cream-dim mb-1">{names.secondary}</p>
+            ) : !scopedPrinting && printedAs.length > 0 && (
+              <p className="text-sm text-cream-dim mb-1">Also printed as {printedAs.join(", ")}</p>
+            )}
             <div className="flex items-center gap-2">
               <span className="text-cream-dim">{card.type_line}</span>
               <div className="flex items-center gap-1">
