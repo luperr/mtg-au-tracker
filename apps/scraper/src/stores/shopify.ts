@@ -57,6 +57,7 @@ import { parseFlagPrefixTitle } from "./title-parsers/flag-prefix.js";
 import { parseSetSlashCollectorTitle } from "./title-parsers/set-slash-collector.js";
 import { logger } from "../lib/logger.js";
 import { ART_CARD } from "../matching/card-matcher.js";
+import { OTHER_LANGUAGE, unpadCollector } from "../lib/utils.js";
 
 // Gameology encodes foil in tags: "Printing_Non-Foil" or "Printing_Foil".
 // Mega Games (and others) use plain "Foil" / "Non-Foil" tags.
@@ -140,9 +141,12 @@ function parseVariant(variant: ShopifyVariant, options: ShopifyOption[]): Parsed
     }
   }
 
+  // Moon MTG brackets it after the printing: "10E 240 [LP]".
+  conditionRaw = /\[([A-Z]+)\]$/.exec(variant.title)?.[1] ?? conditionRaw;
+
   // Some stores encode foil in the condition string: "Near Mint Foil"
   // Strip the foil suffix and treat as isFoil=true
-  const foilSuffix = /\s+foil$/i;
+  const foilSuffix = /\s+(?:-\s+)?foil$/i; // "Near Mint Foil", "Near Mint - Foil"
   let foilFromCondition = false;
   if (foilSuffix.test(conditionRaw)) {
     conditionRaw = conditionRaw.replace(foilSuffix, "").trim();
@@ -177,6 +181,21 @@ export function isTokenOrEmblem(product: ShopifyProduct): boolean {
   return false;
 }
 
+/**
+ * "Daze (Borderless) (SOA #80) (Japanese)", or a Mystical Archive "(JP Alternate Art)" —
+ * either would price the English printing.
+ */
+function isForeignTitle(title: string): boolean {
+  return /\b(?:JP|Japanese) Alternate Art\b/i.test(title) ||
+    OTHER_LANGUAGE.test(/\(([^()]+)\)$/.exec(title.trim())?.[1] ?? "");
+}
+
+/**
+ * Moon MTG names the printing in the variant, under a bare card-name title:
+ * "M3C 32 Foil", "PLST CSP-111", "10E 240 [LP]".
+ */
+const VARIANT_PRINTING = /^([A-Z0-9]{3,6}) ((?:[A-Z0-9]+-)?\d+[A-Za-z★]?)(?= |$)/;
+
 // ── Product → ScrapedCard[] ───────────────────────────────────────────────────
 
 // Dialects that produce a full DialectTitleResult, and may reject a listing:
@@ -191,7 +210,7 @@ const DIALECT_PARSERS: Partial<Record<NonNullable<ShopifyStoreConfig["titleForma
 export function mapProduct(product: ShopifyProduct, config: ShopifyStoreConfig): ScrapedCard[] {
   const baseUrl = config.baseUrl;
   // The title parsers strip "(Art Series)" off the name, so check before they run.
-  if (isTokenOrEmblem(product) || ART_CARD.test(product.title)) return [];
+  if (isTokenOrEmblem(product) || ART_CARD.test(product.title) || isForeignTitle(product.title)) return [];
 
   let cardName: string;
   let collectorNumber: string | null;
@@ -281,6 +300,7 @@ export function mapProduct(product: ShopifyProduct, config: ShopifyStoreConfig):
 
     const { condition, isFoil: variantFoil, finish: variantFinish } = parseVariant(variant, product.options);
     if (condition !== "NM") continue;
+    const printing = VARIANT_PRINTING.exec(variant.title);
 
     // skuFoil comes from the first variant's SKU. Re-read it per variant: a product
     // can hold both finishes (The Games District lists NF and FO variants under one
@@ -298,9 +318,9 @@ export function mapProduct(product: ShopifyProduct, config: ShopifyStoreConfig):
 
     results.push({
       rawName: cardName,
-      setCode,
+      setCode: printing?.[1].toLowerCase() ?? setCode,
       setName,
-      collectorNumber,
+      collectorNumber: printing ? unpadCollector(printing[2]) : collectorNumber,
       price: priceNum.toFixed(2),
       priceType: "sell",
       condition,
@@ -403,8 +423,8 @@ export class ShopifyScraper extends BaseScraper {
    * than a configured threshold, so a store moves between tiers on its own as
    * its catalogue grows.
    *
-   * A store configured with no collection sells nothing but singles, so it skips
-   * straight to tier 3 with no product-type filter.
+   * A store configured with no collection skips straight to tier 3, filtered by its
+   * configured `productType` if it has one.
    */
   async *scrapeAll(): AsyncGenerator<ScrapedCard> {
     this.totalProducts = 0;
@@ -417,7 +437,7 @@ export class ShopifyScraper extends BaseScraper {
     const handle = this.config.collectionHandle;
     if (handle === null) {
       this.log.info({ api: "storefront-products" }, "Starting Shopify scrape of the whole in-stock catalogue");
-      yield* this.walkByCreationDate(null);
+      yield* this.walkByCreationDate(this.config.productType ?? null);
       this.reportRunHealth("store-wide");
       return;
     }

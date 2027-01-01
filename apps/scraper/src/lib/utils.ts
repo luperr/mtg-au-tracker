@@ -29,14 +29,19 @@ export function parsePrice(raw: string): string | null {
  * Scryfall stores collector numbers unpadded — no printing in the database has a
  * leading zero — while several stores pad to three or four digits. A padded
  * number misses the matcher's "{set}:{collector}:{finish}" index outright.
- * A letter prefix is kept: "P006" → "p6".
+ * A letter prefix is kept: "P006" → "p6". The List's "JUD-78" keeps its capitals,
+ * which is how Scryfall has it.
  */
 export function unpadCollector(raw: string): string {
-  return raw.replace(/^([A-Za-z]?)0*(\d)/, "$1$2").toLowerCase();
+  return raw.includes("-") ? raw.toUpperCase() : raw.replace(/^([A-Za-z]?)0*(\d)/, "$1$2").toLowerCase();
 }
+
+/** A whole segment naming a language other than English. Printings are English only. */
+export const OTHER_LANGUAGE = /^(japanese|jp|chinese|korean|german|french|italian|spanish|russian|portuguese)$/i;
 
 /** Finish named in a title's variant text, or null. "Etched Foil" is etched, so etched wins. */
 export function finishFromText(text: string): "etched" | "foil" | null {
+  if (/\bnon-?\s?foil\b/i.test(text)) return null;
   return /\betched\b/i.test(text) ? "etched" : /\bfoil\b/i.test(text) ? "foil" : null;
 }
 

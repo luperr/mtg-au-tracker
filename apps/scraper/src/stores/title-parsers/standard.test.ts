@@ -189,3 +189,49 @@ describe("parseStandardTitle — collector before a set parenthetical (Chromatic
   });
 });
 
+
+describe("parseStandardTitle — store shapes with a collector and set", () => {
+  it.each([
+    // Deck Forge
+    ["Wary Thespian (235) (Foundations) (Foil)", "Wary Thespian", "235", "Foundations", "foil"],
+    ["Swamp (257) (257) (Dragons of Tarkir)", "Swamp (257)", "257", "Dragons of Tarkir", null],
+    // Card Armada
+    ["Ultron Drone 253 Common | Marvel Super Heroes", "Ultron Drone", "253", "Marvel Super Heroes", null],
+    // Jene's MTG
+    ["Fury Sliver|Time Spiral|157", "Fury Sliver", "157", "Time Spiral", null],
+    ["Cowabunga!|Teenage Mutant Ninja Turtles|113 - FOIL | Traditional Foil", "Cowabunga!", "113", "Teenage Mutant Ninja Turtles", "foil"],
+    ["Bloom Tender|The List|EVE-66", "Bloom Tender", "EVE-66", "The List", null],
+    ["Chandra's Fury (124) (Magic 2013 (M13))", "Chandra's Fury", "124", "Magic 2013 (M13)", null],
+    ["Wary Thespian (235) (Foundations) (Non-Foil)", "Wary Thespian", "235", "Foundations", null],
+    ["Dark Ritual () 131 Promo | Commander: Teenage Mutant Ninja Turtles", "Dark Ritual", "131", "Commander: Teenage Mutant Ninja Turtles", null],
+    ["Archdruid's Charm|Murders at Karlov Manor|408 | Extended Art", "Archdruid's Charm", "408", "Murders at Karlov Manor", null],
+  ])("parses %s", (title, cardName, collectorNumber, setName, titleFinish) => {
+    expect(parseTitle(title)).toMatchObject({ cardName, collectorNumber, setName, titleFinish });
+  });
+
+  it("reads a set name that carries its own brackets", () => {
+    expect(parseTitle("Negate 71 (Magic 2015 (M15))")).toMatchObject({ cardName: "Negate", setName: "Magic 2015 (M15)" });
+  });
+
+  it("keeps The List's original-printing code out of the card name", () => {
+    expect(parseTitle("Field of Souls VOC-86/5075 (The List Reprints)")).toMatchObject({ cardName: "Field of Souls", collectorNumber: "VOC-86" });
+  });
+
+  it("skips a treatment bracket rather than taking it for the set", () => {
+    expect(parseStandardTitle(product("Card Name (0297) (Extended Art)"))).toBeNull();
+  });
+
+  it("adds the p Scryfall uses for promo packs, once", () => {
+    expect(parseTitle("Ark of Hunger 173 (Promo Pack: Secrets of Strixhaven)")?.collectorNumber).toBe("173p");
+    expect(parseTitle("Analyze the Pollen 150p/182 (Promo Pack: Murders at Karlov Manor)")?.collectorNumber).toBe("150p");
+  });
+});
+
+describe("parseStandardTitle — ManaCat", () => {
+  it("reads a hash-separated set and collector, with and without [Foil]", () => {
+    expect(parseTitle("Ranger's Hawk (AFR #37)")).toMatchObject({ cardName: "Ranger's Hawk", setCode: "afr", collectorNumber: "37", titleFinish: null });
+    expect(parseTitle("[Foil] Sandskitter Outrider (TDM #89)")).toMatchObject({ cardName: "Sandskitter Outrider", setCode: "tdm", titleFinish: "foil" });
+    expect(parseTitle("[Foil Etched] Kagha, Shadow Archdruid (CLB #537)")).toMatchObject({ cardName: "Kagha, Shadow Archdruid", titleFinish: "etched" });
+    expect(parseTitle("Arcane Teachings (PLST #JUD-78)")).toMatchObject({ setCode: "plst", collectorNumber: "JUD-78" });
+  });
+});

@@ -75,6 +75,7 @@ export async function refreshCardPrices(): Promise<void> {
           AS cheapest_printing_id
       FROM store_prices sp
       JOIN printings p ON p.id = sp.printing_id
+      JOIN stores s ON s.id = sp.store_id AND s.scraper_enabled
       WHERE sp.price_type = 'sell'
         AND sp.in_stock = true
       GROUP BY p.card_id

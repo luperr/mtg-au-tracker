@@ -237,10 +237,12 @@ product beyond it. Measured: Cardhouse 41,210 printings (was 22,355), Plenty of 
 - Filtering by `product_type` alone is not enough for small stores: Gameology's type is a
   generic "Single Cards" that includes Pokémon, which drops its match rate to 45.7%. That is
   why the collection is tried first.
+- Quote timestamps: an unquoted `created_at:>=2025-11-01T06:16:19Z` is read as the whole day, so a
+  store with more than 25,000 products from one day could never resume past it (ManaCat).
 - `quantityAvailable` needs an inventory scope we don't have; `inventory_quantity` is set to 0
   and `isInStock()` reads `availableForSale` instead.
 
-`stores.config.ts` is the single source of truth for store registration — see [Adding a new Shopify store scraper](#adding-a-new-shopify-store-scraper) below. `shopifyStores()` derives the active Shopify store list (currently 49) from `STORE_REGISTRY`; `seedStores()` (`apps/scraper/src/seed.ts`) and the web app's shipping fallback (`apps/web/src/lib/store-shipping.ts`) derive from the same file, so a store exists in exactly one place.
+`stores.config.ts` is the single source of truth for store registration — see [Adding a new Shopify store scraper](#adding-a-new-shopify-store-scraper) below. `shopifyStores()` derives the active Shopify store list (currently 68) from `STORE_REGISTRY`; `seedStores()` (`apps/scraper/src/seed.ts`) and the web app's shipping fallback (`apps/web/src/lib/store-shipping.ts`) derive from the same file, so a store exists in exactly one place.
 
 ### `apps/scraper/src/stores/crystalcommerce.ts`
 Generic CrystalCommerce scraper — one class drives all stores on the CrystalCommerce
@@ -341,7 +343,7 @@ Matches scraped card names to Scryfall printings via in-memory index:
 4. **Fuzzy match** — Levenshtein distance ≤ 2. Confidence: 0.6–0.8.
 5. **Unmatched** — Saved to `unmatched_cards` for review.
 
-Also maintains `setNameIndex` built from DB — resolves store set names ("FINAL FANTASY") to Scryfall set codes ("fin") automatically.
+Also maintains `setNameIndex` built from DB — resolves store set names ("FINAL FANTASY") and codes to Scryfall set codes ("fin"). `matching/set-names.ts` derives Scryfall's name from TCGplayer's ("Commander: Innistrad: Midnight Hunt" → "Midnight Hunt Commander"), with a short alias list for the irregular ones. A store matching by name only usually needs a name there, not a title parser.
 
 ### `apps/scraper/src/ebay/`
 Full eBay AU import pipeline:
@@ -661,7 +663,11 @@ A store that sells **only** MTG singles and files them in per-set collections wi
 one (Arcane Alfred) takes `collectionHandle: null`. Shopify's virtual `all` collection is not
 exposed to the Storefront API, so the scraper skips the collection tier and walks the whole
 in-stock catalogue with no `product_type` filter — which matters when, as there, `product_type`
-holds each card's type line rather than a "singles" label.
+holds each card's type line rather than a "singles" label. If the store sells other things too, add
+`productType` ("MTG Single") to walk just that type (Luna Cards, ManaCat).
+
+Unusual titles: add the shape to `COLLECTOR_AND_SET_SHAPES` in `title-parsers/standard.ts` if it carries
+a name, collector number and set. A new `titleFormat` is for titles that don't.
 
 ## Adding a new CrystalCommerce store scraper
 
@@ -689,7 +695,7 @@ product URL (`/catalog/magic_singles-standard-bloomburrow/card_name/693640` → 
 - [x] Scryfall bulk import (~32k cards, ~141k printings)
 - [x] Card matcher with exact / name-only / fuzzy / collector-number matching
 - [x] eBay AU import pipeline (OAuth → Browse API → title parser → DB)
-- [x] Generic Shopify scraper — 49 AU stores, config-driven
+- [x] Generic Shopify scraper — 68 AU stores, config-driven
 - [x] Generic CrystalCommerce scraper — config-driven, The Games Cube
 - [x] MTG Mate HTML scraper
 - [x] Next.js web UI — search, card detail, price history charts

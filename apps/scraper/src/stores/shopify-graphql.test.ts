@@ -249,7 +249,7 @@ describe("buildProductQuery", () => {
   it("adds a created_at floor when resuming past the pagination limit", () => {
     const q = buildProductQuery("MTG Single", Date.UTC(2024, 0, 1));
     expect(q).toBe(
-      "available_for_sale:true AND product_type:'MTG Single' AND created_at:>=2024-01-01T00:00:00.000Z",
+      "available_for_sale:true AND product_type:'MTG Single' AND created_at:>='2024-01-01T00:00:00.000Z'",
     );
   });
 
@@ -261,7 +261,7 @@ describe("buildProductQuery", () => {
 
   it("drops the type filter for a store that sells nothing but singles", () => {
     expect(buildProductQuery(null, Date.UTC(2024, 0, 1))).toBe(
-      "available_for_sale:true AND created_at:>=2024-01-01T00:00:00.000Z",
+      "available_for_sale:true AND created_at:>='2024-01-01T00:00:00.000Z'",
     );
   });
 

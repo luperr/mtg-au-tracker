@@ -1,7 +1,7 @@
 /**
  * SKU parsing shared by all Shopify title-format parsers.
  *
- * Three known SKU formats used by AU Shopify MTG stores:
+ * Known SKU formats used by AU Shopify MTG stores:
  *
  * Format A — Good Games / Plenty of Games:
  *   {SET}-{COLLECTOR}-{LANG}-{FINISH}-{CONDITION_NUM}
@@ -11,7 +11,8 @@
  * Format B — Gameology:
  *   MTG-{SET}-{COLLECTOR}-{RANDOM_SUFFIX}
  *   e.g. "MTG-TLA-336-01WREUQWQQ"
- *   Foil is determined from product tags instead.
+ *   Foil is determined from product tags instead, unless the SKU ends in a finish
+ *   (R&R Hobbies: "MTG-VOW-027-STANDARD-NONFOIL").
  *
  * Format C — Mega Games:
  *   {SET}-{RARITY}-{COLOR}-{COLLECTOR}-{FINISH}
@@ -23,7 +24,13 @@
  *   e.g. "AC-MTG-DSK-253-Nonfoil-66898970", "AC-MTG-PLST-CON-31-Foil-c438a6a7"
  *   FINISH: Nonfoil / Foil. The collector keeps its case — The List's "CON-31" is
  *   upper-case in Scryfall, promos' "165s" lower.
+ *
+ * Format E — ScryPOS (Mighty Cool Games):
+ *   MTG-EN-{SET}-{COLLECTOR}-{FINISH}-{CONDITION_NUM}
+ *   e.g. "MTG-EN-SOA-34-NO-1". FINISH: NO = non-foil; FO = foil.
  */
+
+import { unpadCollector } from "../lib/utils.js";
 
 export interface SkuData {
   setCode: string | null;
@@ -31,7 +38,7 @@ export interface SkuData {
   isFoil: boolean | null; // null = could not determine from SKU alone
 }
 
-const NON_FOIL_FINISHES = new Set(["NF", "NONFOIL", "NON-FOIL"]);
+const NON_FOIL_FINISHES = new Set(["NF", "NO", "NONFOIL", "NON-FOIL"]);
 
 export function parseSkuData(sku: string | null | undefined): SkuData {
   if (!sku) return { setCode: null, collectorNumber: null, isFoil: null };
@@ -49,13 +56,24 @@ export function parseSkuData(sku: string | null | undefined): SkuData {
     };
   }
 
+  // Format E: MTG-EN-SET-COLLECTOR-FINISH-CONDITION  e.g. "MTG-EN-SOA-34-NO-1"
+  // Before Format B, which would read "MTG-EN-40K-319-FO-1" as set EN, number 40K.
+  const formatE = sku.match(/^MTG-EN-([A-Z0-9]{2,6})-((?:[A-Z0-9]{2,5}-)?\d{1,4}[a-z]?)-([A-Z]+)-\d+$/i);
+  if (formatE) {
+    return {
+      setCode: formatE[1].toLowerCase(),
+      collectorNumber: unpadCollector(formatE[2]),
+      isFoil: !NON_FOIL_FINISHES.has(formatE[3].toUpperCase()),
+    };
+  }
+
   // Format B: MTG-SET-COLLECTOR-RANDOMSUFFIX  e.g. "MTG-TLA-336-01WREUQWQQ"
-  const formatB = sku.match(/^MTG-([A-Z0-9]{2,6})-(\d{1,4}[a-z]?)-/i);
+  const formatB = sku.match(/^MTG-([A-Z0-9]{2,6})-(\d{1,4}[a-z]?)-(?:.*-(nonfoil|foil)$)?/i);
   if (formatB) {
     return {
       setCode: formatB[1].toLowerCase(),
-      collectorNumber: formatB[2],
-      isFoil: null,
+      collectorNumber: unpadCollector(formatB[2]),
+      isFoil: formatB[3] ? formatB[3].toLowerCase() === "foil" : null,
     };
   }
 

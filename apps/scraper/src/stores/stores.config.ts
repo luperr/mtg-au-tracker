@@ -17,12 +17,14 @@
 // one without also supplying registration-only fields (name, logoUrl, etc).
 export interface ShopifyStoreConfig {
   id: string;               // matches stores.id in DB (e.g. "good_games")
-  baseUrl: string;          // e.g. "https://tcg.goodgames.com.au"
-  // Shopify collection slug (e.g. "mtg-singles-all-products"). null when the
-  // store sells nothing but MTG singles and has no collection naming them —
-  // Shopify's virtual "all" collection isn't exposed to the Storefront API. The
-  // whole in-stock catalogue is then walked with no product-type filter.
+  baseUrl: string;          // e.g. "https://www.goodgames.com.au"
+  // Shopify collection slug (e.g. "mtg-singles-all-products"). null when no one
+  // collection holds the store's MTG singles — Shopify's virtual "all" collection
+  // isn't exposed to the Storefront API. The in-stock catalogue is then walked instead.
   collectionHandle: string | null;
+  // With collectionHandle null: the product type to walk. Omit only for a store that
+  // sells nothing but MTG singles.
+  productType?: string;
   // Per-store product-title dialect. Omit for the default parser (SKU first,
   // then the title conventions in title-parsers/standard.ts). Each value maps to
   // one file in title-parsers/, which documents the shape it reads.
@@ -73,8 +75,9 @@ export interface StoreConfig {
 export const STORE_REGISTRY: StoreConfig[] = [
   { id: "mtg_mate", name: "MTG Mate", baseUrl: "https://www.mtgmate.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: 6.50 },
   {
-    id: "good_games", name: "Good Games", baseUrl: "https://tcg.goodgames.com.au", scraperEnabled: true, logoUrl: null,
-    flatShippingAud: 6.50, shopify: { collectionHandle: "mtg-singles-all-products" },
+    // Flat $9.50, free over $75 (shipping policy, Jan 2027). Singles moved here from tcg.goodgames.com.au in Oct 2026.
+    id: "good_games", name: "Good Games", baseUrl: "https://www.goodgames.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 9.50, shopify: { collectionHandle: null, productType: "Magic: The Gathering TCG" },
   },
   {
     id: "gameology", name: "Gameology", baseUrl: "https://www.gameology.com.au", scraperEnabled: true, logoUrl: null,
@@ -102,7 +105,8 @@ export const STORE_REGISTRY: StoreConfig[] = [
     flatShippingAud: 6.50, shopify: { collectionHandle: "magic-the-gathering-singles" },
   },
   {
-    id: "legends_and_collectables", name: "Legends & Collectables", baseUrl: "https://legendsandcollectables.com", scraperEnabled: true,
+    // Disabled Jan 2027: the singles collection is gone and no MTG single is in stock.
+    id: "legends_and_collectables", name: "Legends & Collectables", baseUrl: "https://www.legendsandcollectables.com", scraperEnabled: false,
     logoUrl: "https://www.legendsandcollectables.com/cdn/shop/files/Legends_and_collectables_logo_large.png?v=1651373462",
     flatShippingAud: 6.50, shopify: { collectionHandle: "mtg-singles-all-products" },
   },
@@ -132,10 +136,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
   },
   {
     id: "tcg_singles", name: "TCG Singles", baseUrl: "https://tcgsingles.com.au", scraperEnabled: true, logoUrl: null,
-    flatShippingAud: 8.50, shopify: { collectionHandle: "mtg-singles-instock" },
+    flatShippingAud: 8.50, shopify: { collectionHandle: "all-magic-the-gathering" },
   },
   {
-    id: "chromatic_games", name: "Chromatic Games", baseUrl: "https://chromaticgamestcg.com.au", scraperEnabled: true, logoUrl: null,
+    // Disabled Jan 2027: moved from Shopify to Square, which no scraper here reads.
+    id: "chromatic_games", name: "Chromatic Games", baseUrl: "https://www.chromaticgames.com.au", scraperEnabled: false, logoUrl: null,
     flatShippingAud: 6.50, shopify: { collectionHandle: "mtg-singles-in-stock" },
   },
   {
@@ -301,6 +306,111 @@ export const STORE_REGISTRY: StoreConfig[] = [
     // Untracked letter: A$4, free from A$20 (shipping policy, Dec 2026).
     id: "cards_on_cards_on_cards", name: "Cards on Cards on Cards", baseUrl: "https://cardsoncardsoncards.com.au", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 4.0, shopify: { collectionHandle: "magic-the-gathering", titleFormat: "dot-separated" },
+  },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "heroes_quarters", name: "Heroes Quarters", baseUrl: "https://heroesquarters.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: "magic-singles" },
+  },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "adventurers_guild", name: "The Adventurers Guild", baseUrl: "https://www.theadventurersguild.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: "mtg-singles-1" },
+  },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "duellers_den", name: "Duellers Den", baseUrl: "https://duellersden.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: "magic-the-gathering-singles-gl" },
+  },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "good_games_adelaide", name: "Good Games Adelaide", baseUrl: "https://ggadelaide.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: "mtg-singles-instock" },
+  },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "good_games_greensborough", name: "Good Games Greensborough", baseUrl: "https://gggreensborough.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: "mtg" },
+  },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "good_games_morley", name: "Good Games Morley", baseUrl: "https://goodgamesmorley.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: null, productType: "Magic: The Gathering TCG" },
+  },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "horizon_trading_cards", name: "Horizon Trading Cards", baseUrl: "https://horizontradingcards.com", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: "mtg-singles" },
+  },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "mint_collectables", name: "Mint Collectables", baseUrl: "https://mintcollectables.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: "magic-the-gathering-singles" },
+  },
+  {
+    // "Singles (1-6 Cards) - $6.95", $10 above that (shipping policy, Jan 2027).
+    id: "the_collectorsmith", name: "The CollectorSmith", baseUrl: "https://www.thecollectorsmith.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.95, shopify: { collectionHandle: "mtg-singles-gl" },
+  },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "mighty_cool_games", name: "Mighty Cool Games", baseUrl: "https://mightycoolgames.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: "mtg-singles-available" },
+  },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "turn_order_games", name: "Turn Order Games", baseUrl: "https://www.turnordergames.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: "magic-the-gathering" },
+  },
+  {
+    // Standard shipping $15, free over $250 (shipping policy, Jan 2027).
+    id: "wonderland_games", name: "Wonderland Games", baseUrl: "https://www.wonderlandgames.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 15.00, shopify: { collectionHandle: "mtg-singles-binderpos" },
+  },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "deck_forge", name: "Deck Forge", baseUrl: "https://deckforge.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: "magic-the-gathering-in-stock" },
+  },
+  {
+    // Standard tracked shipping $5.50 (shipping page, Jan 2027).
+    id: "card_armada", name: "Card Armada", baseUrl: "https://thecardarmada.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 5.50, shopify: { collectionHandle: "mtg-singles" },
+  },
+  {
+    // Standard shipping $14.50 (shipping policy, Jan 2027).
+    id: "rnr_hobbies", name: "R&R Hobbies", baseUrl: "https://www.rnrhobbies.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 14.50, shopify: { collectionHandle: "mtg-singles" },
+  },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "jenes_mtg", name: "Jene's MTG", baseUrl: "https://jenesmtg.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: null },
+  },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "manacat", name: "ManaCat", baseUrl: "https://manacat.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: null, productType: "MTG Single" },
+  },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "moon_mtg", name: "Moon MTG", baseUrl: "https://moonmtg.com", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: "cards-in-stock" },
+  },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "luna_cards", name: "Luna Cards", baseUrl: "https://www.lunacards.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: null, productType: "MTG Single" },
+  },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "zen_collective", name: "Zen Collective", baseUrl: "https://zencollectiveshop.co", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: null, productType: "Magic: The Gathering TCG" },
+  },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "good_games_modbury", name: "Good Games Modbury", baseUrl: "https://ggmodbury.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: "mtg-in-stock" },
   },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
