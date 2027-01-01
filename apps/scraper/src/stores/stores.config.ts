@@ -305,6 +305,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "cards_on_cards_on_cards", name: "Cards on Cards on Cards", baseUrl: "https://cardsoncardsoncards.com.au", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 4.0, shopify: { collectionHandle: "magic-the-gathering", titleFormat: "dot-separated" },
   },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "heroes_quarters", name: "Heroes Quarters", baseUrl: "https://heroesquarters.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: "magic-singles" },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
