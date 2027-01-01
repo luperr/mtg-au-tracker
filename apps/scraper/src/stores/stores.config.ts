@@ -375,6 +375,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "card_armada", name: "Card Armada", baseUrl: "https://thecardarmada.com.au", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 5.50, shopify: { collectionHandle: "mtg-singles" },
   },
+  {
+    // Standard shipping $14.50 (shipping policy, Jan 2027).
+    id: "rnr_hobbies", name: "R&R Hobbies", baseUrl: "https://www.rnrhobbies.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 14.50, shopify: { collectionHandle: "mtg-singles" },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
