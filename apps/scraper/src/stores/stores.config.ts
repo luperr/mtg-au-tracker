@@ -355,6 +355,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "mighty_cool_games", name: "Mighty Cool Games", baseUrl: "https://mightycoolgames.com.au", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 6.00, shopify: { collectionHandle: "mtg-singles-available" },
   },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "turn_order_games", name: "Turn Order Games", baseUrl: "https://www.turnordergames.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: "magic-the-gathering" },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
