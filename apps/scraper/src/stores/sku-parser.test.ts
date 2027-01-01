@@ -119,4 +119,14 @@ describe("parseSkuData", () => {
       isFoil: false,
     });
   });
+
+  it("reads the finish off a Format B SKU that ends in one, and unpads the collector", () => {
+    expect(parseSkuData("MTG-VOW-027-STANDARD-NONFOIL")).toEqual({ setCode: "vow", collectorNumber: "27", isFoil: false });
+    expect(parseSkuData("MTG-PDSK-176P-PROMO-PACK-FOIL")).toEqual({ setCode: "pdsk", collectorNumber: "176p", isFoil: true });
+  });
+
+  it("parses Format E (ScryPOS)", () => {
+    expect(parseSkuData("MTG-EN-SOA-34-NO-1")).toEqual({ setCode: "soa", collectorNumber: "34", isFoil: false });
+    expect(parseSkuData("MTG-EN-SOA-34-FO-1")).toEqual({ setCode: "soa", collectorNumber: "34", isFoil: true });
+  });
 });

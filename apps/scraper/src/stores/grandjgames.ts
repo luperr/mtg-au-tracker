@@ -26,7 +26,7 @@ import { extractTreatment, isKnownCondition, normaliseCondition, type ScrapedCar
 import { BaseScraper, ChallengeDetectedError } from "./base-scraper.js";
 import { ART_CARD } from "../matching/card-matcher.js";
 import { logger } from "../lib/logger.js";
-import { finishFromText, parsePrice, unpadCollector } from "../lib/utils.js";
+import { finishFromText, parsePrice, unpadCollector, OTHER_LANGUAGE } from "../lib/utils.js";
 import { GRANDJ_MAX_FAILED_PAGES, GRANDJ_MAX_PAGES, GRANDJ_PAGE_SIZE } from "../lib/config.js";
 import { storeBaseUrl } from "./stores.config.js";
 
@@ -60,7 +60,6 @@ const THE_LIST = /^The List - (.+?)-\d{1,4}[A-Z]?((?:\s*\([^)]*\))*)$/;
 // "THBTOK-002 Human Soldier Token", "ZNRART-079 Orah, Skyclave Hierophant Art Card"
 const TOKEN = /\btoken\b|^[A-Z0-9]{3,4}TOK-/i;
 const ART = /^[A-Z0-9]{3,4}ART-/;
-const OTHER_LANGUAGE = /^(japanese|jp|chinese|korean|german|french|italian|spanish|russian|portuguese)$/i;
 
 // Mystical Archive alternate arts are Japanese printings, which the Scryfall
 // import leaves out. By name they would land on the ordinary English one.

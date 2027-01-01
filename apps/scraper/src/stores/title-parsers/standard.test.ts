@@ -189,3 +189,39 @@ describe("parseStandardTitle — collector before a set parenthetical (Chromatic
   });
 });
 
+
+describe("parseStandardTitle — shapes rewritten to collector-before-set", () => {
+  it.each([
+    // Deck Forge
+    ["Wary Thespian (235) (Foundations) (Foil)", "Wary Thespian", "235", "Foundations", "foil"],
+    ["Swamp (257) (257) (Dragons of Tarkir)", "Swamp (257)", "257", "Dragons of Tarkir", null],
+    // Card Armada
+    ["Ultron Drone 253 Common | Marvel Super Heroes", "Ultron Drone", "253", "Marvel Super Heroes", null],
+    // Jene's MTG
+    ["Fury Sliver|Time Spiral|157", "Fury Sliver", "157", "Time Spiral", null],
+    ["Cowabunga!|Teenage Mutant Ninja Turtles|113 - FOIL | Traditional Foil", "Cowabunga!", "113", "Teenage Mutant Ninja Turtles", "foil"],
+    ["Archdruid's Charm|Murders at Karlov Manor|408 | Extended Art", "Archdruid's Charm", "408", "Murders at Karlov Manor", null],
+  ])("parses %s", (title, cardName, collectorNumber, setName, titleFinish) => {
+    expect(parseTitle(title)).toMatchObject({ cardName, collectorNumber, setName, titleFinish });
+  });
+
+  it("reads a set name that carries its own brackets", () => {
+    expect(parseTitle("Negate 71 (Magic 2015 (M15))")).toMatchObject({ cardName: "Negate", setName: "Magic 2015 (M15)" });
+  });
+
+  it("keeps The List's original-printing code out of the card name", () => {
+    expect(parseTitle("Field of Souls VOC-86/5075 (The List Reprints)")).toMatchObject({ cardName: "Field of Souls" });
+  });
+
+  it("adds the p Scryfall uses for promo packs, once", () => {
+    expect(parseTitle("Ark of Hunger 173 (Promo Pack: Secrets of Strixhaven)")?.collectorNumber).toBe("173p");
+    expect(parseTitle("Analyze the Pollen 150p/182 (Promo Pack: Murders at Karlov Manor)")?.collectorNumber).toBe("150p");
+  });
+});
+
+describe("parseStandardTitle — ManaCat", () => {
+  it("reads a hash-separated set and collector, with and without [Foil]", () => {
+    expect(parseTitle("Ranger's Hawk (AFR #37)")).toMatchObject({ cardName: "Ranger's Hawk", setCode: "afr", collectorNumber: "37", titleFinish: null });
+    expect(parseTitle("[Foil] Sandskitter Outrider (TDM #89)")).toMatchObject({ cardName: "Sandskitter Outrider", setCode: "tdm", titleFinish: "foil" });
+  });
+});

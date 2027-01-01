@@ -23,6 +23,9 @@ export interface ShopifyStoreConfig {
   // Shopify's virtual "all" collection isn't exposed to the Storefront API. The
   // whole in-stock catalogue is then walked with no product-type filter.
   collectionHandle: string | null;
+  // With collectionHandle null: the product type to walk, for a store that sells
+  // more than MTG singles but has no one collection holding them all.
+  productType?: string;
   // Per-store product-title dialect. Omit for the default parser (SKU first,
   // then the title conventions in title-parsers/standard.ts). Each value maps to
   // one file in title-parsers/, which documents the shape it reads.

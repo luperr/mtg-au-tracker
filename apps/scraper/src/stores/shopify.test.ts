@@ -307,3 +307,31 @@ describe("mapProduct — variant ids for cart links", () => {
     expect(cards.map((c) => [c.finish, c.price, c.inStock, c.variantId])).toEqual([["nonfoil", "1.80", true, 12]]);
   });
 });
+
+describe("mapProduct — shared store conventions", () => {
+  const config: ShopifyStoreConfig = { id: "s", baseUrl: "https://s.example", collectionHandle: "mtg" };
+  const listing = (title: string, axis: string, ...variants: string[]) => ({
+    ...product(title),
+    options: [{ name: axis, values: variants }],
+    variants: variants.map((v, i) => ({
+      id: i + 1, title: v, price: "1.00", sku: null, available: true, option1: v, option2: null, option3: null,
+    })),
+  });
+
+  it("reads the printing from the variant, and its condition when one is given (Moon MTG)", () => {
+    const cards = mapProduct(listing("Stun", "Printing", "10E 240 Foil", "PLST CSP-111", "TMP 207 [LP]"), config);
+    expect(cards.map((c) => [c.setCode, c.collectorNumber, c.finish])).toEqual([
+      ["10e", "240", "foil"],
+      ["plst", "CSP-111", "nonfoil"],
+    ]);
+  });
+
+  it("keeps a \"Near Mint - Foil\" variant (ManaCat)", () => {
+    expect(mapProduct(listing("[Foil] Vigor (SLC #92)", "Title", "Near Mint - Foil"), config))
+      .toMatchObject([{ condition: "NM", finish: "foil" }]);
+  });
+
+  it("skips a title tagged with another language", () => {
+    expect(mapProduct(listing("Daze (Borderless) (SOA #80) (Japanese)", "Title", "Near Mint"), config)).toEqual([]);
+  });
+});

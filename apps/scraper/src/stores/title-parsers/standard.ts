@@ -135,9 +135,10 @@ export interface StandardTitleResult {
  * Set code and collector in a ROUND-bracket pair, mid-title — the same idea as the
  * Crit Hit rule below but in parentheses, and it must be read before the dash rule,
  * whose first " - " lands inside the parenthetical.
+ * ManaCat writes the same pair with a hash: "Ranger's Hawk (AFR #37)".
  * The "/249" on The List cards is the set size, not part of the number.
  */
-const PAREN_SET_COLLECTOR = /\(([A-Z0-9]{2,6})\s*-\s*(\d{1,4}[a-z]?)(?:\/\d+)?\)/i;
+const PAREN_SET_COLLECTOR = /\(([A-Z0-9]{2,6})\s*[-#]\s*(\d{1,4}[a-z]?)(?:\/\d+)?\)/i;
 
 /**
  * Chromatic style: "Karador, Ghost Chieftain 342/451 (Commander Masters)" and
@@ -146,8 +147,11 @@ const PAREN_SET_COLLECTOR = /\(([A-Z0-9]{2,6})\s*-\s*(\d{1,4}[a-z]?)(?:\/\d+)?\)
  * parenthetical. Greedy name group so the number binds to the LAST one before the
  * bracket — card names of their own can end in digits. Read before the dash rule,
  * which would otherwise take a trailing "- Foil" as the set name.
+ * The List keeps the original printing's code ("VOC-86/5075"), and a set can carry
+ * brackets of its own ("(Magic 2015 (M15))").
  */
-const COLLECTOR_BEFORE_SET_PAREN = /^(.+)\s+(\d{1,4}[a-z]?)(?:\/\d+)?\s+\(([^()]+)\)\s*(?:-\s*(.+?))?\s*$/;
+const COLLECTOR_BEFORE_SET_PAREN =
+  /^(.+)\s+((?:[A-Z0-9]{2,5}-)?\d{1,4}[a-z]?)(?:\/\d+)?\s+\(((?:[^()]|\([^()]*\))+)\)\s*(?:-\s*(.+?))?\s*$/;
 
 /** Trailing "- {Rarity} - {Finish}" segments Spellroo appends after the set name. */
 const TRAILING_RARITY_FINISH = new Set([
@@ -157,9 +161,29 @@ const TRAILING_RARITY_FINISH = new Set([
 
 /**
  * Gameology style: "FOIL Ephemerate (MH1-007) - Modern Horizons - Magic The Gathering".
- * Uppercase only — "Foil" is a real card name (Prophecy), and it is title-cased.
+ * ManaCat brackets it: "[Foil] Sandskitter Outrider (TDM #89)".
+ * Otherwise uppercase only — "Foil" is a real card name (Prophecy), and it is title-cased.
  */
-const FINISH_PREFIX = /^(ETCHED )?FOIL\s+/;
+const FINISH_PREFIX = /^(?:(ETCHED )?FOIL|\[Foil\])\s+/;
+
+/**
+ * Store title shapes that carry the same fields as the collector-before-set form
+ * above, rewritten to it so one rule reads them all. Add a store's shape here
+ * before reaching for a new titleFormat.
+ */
+const TITLE_REWRITES: [RegExp, string][] = [
+  // Deck Forge: "Wary Thespian (235) (Foundations) (Foil)"
+  [/^(.+) \((\d{1,4}[a-z]?)\) \(([^()]+)\)(?: \(([^()]*foil[^()]*)\))?$/i, "$1 $2 ($3) - $4"],
+  // Card Armada: "Ultron Drone 253 Common | Marvel Super Heroes"
+  [/^(.+) (\d{1,4}[a-z]?) (?:common|uncommon|rare|mythic|mythic rare|land|special) \| (.+)$/i, "$1 $2 ($3)"],
+  // Jene's MTG: "Fury Sliver|Time Spiral|157", "Cowabunga!|…|113 - FOIL | Traditional Foil"
+  [/^([^|]+?) ?\| ?([^|]+?) ?\| ?(\d{1,4}[a-z]?)(?: ?[-|] ?(.+))?$/i, "$1 $3 ($2) - $4"],
+];
+
+function rewriteTitle(title: string): string {
+  const rewrite = TITLE_REWRITES.find(([shape]) => shape.test(title));
+  return rewrite ? title.replace(...rewrite).replace(/ - $/, "") : title;
+}
 
 /** Returns null when the product should be skipped entirely (unhandled variant type). */
 export function parseStandardTitle(product: ShopifyProduct): StandardTitleResult | null {
@@ -204,16 +228,19 @@ export function parseStandardTitle(product: ShopifyProduct): StandardTitleResult
 
   // Standalone collector number before a trailing set parenthetical, e.g.
   // "Karador, Ghost Chieftain 342/451 (Commander Masters)  - Foil".
-  const collectorBeforeSet = COLLECTOR_BEFORE_SET_PAREN.exec(product.title.trim());
+  const collectorBeforeSet = COLLECTOR_BEFORE_SET_PAREN.exec(rewriteTitle(product.title.trim()));
   if (collectorBeforeSet && !skuData.setCode) {
     // Only a suffix that names a finish overrides the variant axes; "- Near Mint"
     // must leave them alone, so this stays null unless the title actually says so.
     const suffix = collectorBeforeSet[4] ?? "";
+    const setName = collectorBeforeSet[3].trim();
+    // Scryfall numbers promo-pack cards "165p"; some stores leave the letter off.
+    const promo = /^Promo Pack:/i.test(setName) && /\d$/.test(collectorBeforeSet[2]) ? "p" : "";
     return {
       cardName: collectorBeforeSet[1].trim(),
       setCode: null,
-      setName: collectorBeforeSet[3].trim(),
-      collectorNumber: unpadCollector(collectorBeforeSet[2]),
+      setName,
+      collectorNumber: unpadCollector(collectorBeforeSet[2]) + promo,
       skuFoil: skuData.isFoil,
       titleFinish: finishFromText(suffix),
     };

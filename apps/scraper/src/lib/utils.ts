@@ -35,6 +35,9 @@ export function unpadCollector(raw: string): string {
   return raw.replace(/^([A-Za-z]?)0*(\d)/, "$1$2").toLowerCase();
 }
 
+/** A whole segment naming a language other than English. Printings are English only. */
+export const OTHER_LANGUAGE = /^(japanese|jp|chinese|korean|german|french|italian|spanish|russian|portuguese)$/i;
+
 /** Finish named in a title's variant text, or null. "Etched Foil" is etched, so etched wins. */
 export function finishFromText(text: string): "etched" | "foil" | null {
   return /\betched\b/i.test(text) ? "etched" : /\bfoil\b/i.test(text) ? "foil" : null;

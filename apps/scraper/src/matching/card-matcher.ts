@@ -28,6 +28,7 @@ import { db, schema } from "../lib/db.js";
 import { normalizeName, normalizeSetName, stripVariant, levenshteinDistance } from "@mtg-au/shared";
 import type { ScrapedCard } from "@mtg-au/shared";
 import { logger } from "../lib/logger.js";
+import { resolveSetName } from "./set-names.js";
 
 const log = logger.child({ component: "card-matcher" });
 
@@ -172,6 +173,8 @@ export class CardMatcher {
     // Set name → code (e.g. "FINAL FANTASY" → "fin")
     // Last writer wins — fine since each setCode maps to one canonical setName.
     this.setNameIndex.set(normalizeSetName(setName), setCode);
+    // Some stores put the code where others put the name: "Forest (395) (FRA)".
+    this.setNameIndex.set(normalizeSetName(setCode), setCode);
 
     const entry: IndexEntry = {
       printingId: id,
@@ -208,7 +211,7 @@ export class CardMatcher {
     if (isArtCard(card)) return { printingId: null, matchType: "unmatched", confidence: 0 };
 
     const resolvedSetCode = card.setCode
-      ?? (card.setName ? (this.setNameIndex.get(normalizeSetName(card.setName)) ?? null) : null);
+      ?? (card.setName ? resolveSetName(card.setName, this.setNameIndex) : null);
 
     const normalizedName = normalizeName(stripVariant(card.rawName));
 
