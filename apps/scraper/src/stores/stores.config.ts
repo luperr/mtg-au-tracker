@@ -320,6 +320,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "duellers_den", name: "Duellers Den", baseUrl: "https://duellersden.com.au", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 6.00, shopify: { collectionHandle: "magic-the-gathering-singles-gl" },
   },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "good_games_adelaide", name: "Good Games Adelaide", baseUrl: "https://ggadelaide.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: "mtg-singles-instock" },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
