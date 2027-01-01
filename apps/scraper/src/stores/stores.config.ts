@@ -350,6 +350,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "the_collectorsmith", name: "The CollectorSmith", baseUrl: "https://www.thecollectorsmith.com.au", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 6.95, shopify: { collectionHandle: "mtg-singles-gl" },
   },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "mighty_cool_games", name: "Mighty Cool Games", baseUrl: "https://mightycoolgames.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: "mtg-singles-available" },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
