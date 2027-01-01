@@ -365,6 +365,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "wonderland_games", name: "Wonderland Games", baseUrl: "https://www.wonderlandgames.com.au", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 15.00, shopify: { collectionHandle: "mtg-singles-binderpos" },
   },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "deck_forge", name: "Deck Forge", baseUrl: "https://deckforge.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: "magic-the-gathering-in-stock" },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
