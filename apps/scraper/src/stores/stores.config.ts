@@ -340,6 +340,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "horizon_trading_cards", name: "Horizon Trading Cards", baseUrl: "https://horizontradingcards.com", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 6.00, shopify: { collectionHandle: "mtg-singles" },
   },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "mint_collectables", name: "Mint Collectables", baseUrl: "https://mintcollectables.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: "magic-the-gathering-singles" },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
