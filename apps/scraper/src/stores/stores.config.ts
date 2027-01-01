@@ -330,6 +330,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "good_games_greensborough", name: "Good Games Greensborough", baseUrl: "https://gggreensborough.com.au", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 6.00, shopify: { collectionHandle: "mtg" },
   },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "good_games_morley", name: "Good Games Morley", baseUrl: "https://goodgamesmorley.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: null, productType: "Magic: The Gathering TCG" },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
