@@ -290,7 +290,9 @@ function quote(value: string): string {
 export function buildProductQuery(productType: string | null, since?: number | null): string {
   const terms = [`available_for_sale:true`];
   if (productType !== null) terms.push(`product_type:${quote(productType)}`);
-  if (since != null) terms.push(`created_at:>=${new Date(since).toISOString()}`);
+  // Quoted: Shopify reads an unquoted timestamp as its day alone, so a window could
+  // never resume partway through a day holding more than 25,000 products (ManaCat).
+  if (since != null) terms.push(`created_at:>=${quote(new Date(since).toISOString())}`);
   return terms.join(" AND ");
 }
 
