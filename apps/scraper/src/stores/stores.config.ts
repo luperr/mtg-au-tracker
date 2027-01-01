@@ -345,6 +345,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "mint_collectables", name: "Mint Collectables", baseUrl: "https://mintcollectables.com.au", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 6.00, shopify: { collectionHandle: "magic-the-gathering-singles" },
   },
+  {
+    // "Singles (1-6 Cards) - $6.95", $10 above that (shipping policy, Jan 2027).
+    id: "the_collectorsmith", name: "The CollectorSmith", baseUrl: "https://www.thecollectorsmith.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.95, shopify: { collectionHandle: "mtg-singles-gl" },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
