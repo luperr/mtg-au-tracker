@@ -11,7 +11,7 @@ import { SEARCH_V2_PAGE_SIZE, type Facets, type SearchTile, type SearchV2Result,
  * in card order (market/card-listings.ts), so one card's listings are a few
  * contiguous pages rather than one seek each on the ~40 IOPS disks. What keeps it
  * bounded is the name query: it is mandatory, and it is resolved against the trigram
- * index on cards.name and capped *before* any join, so the listings read are only
+ * indexes on cards.name and printings.flavor_name and capped *before* any join, so the listings read are only
  * those of at most SEARCH_V2_CARD_CAP cards, reached through
  * card_listings_card_printing_idx. Filter-only browsing (no q) would scan the whole
  * table and is deliberately not supported until it has been measured.
@@ -27,6 +27,8 @@ import { SEARCH_V2_PAGE_SIZE, type Facets, type SearchTile, type SearchV2Result,
  * searchCards() so the cap keeps the best name matches.
  */
 export const SEARCH_V2_CARD_CAP = 500;
+
+type Fragment = ReturnType<typeof sql>;
 
 /** A v2 search slower than this logs at warn. */
 const SLOW_SEARCH_MS = 2000;
@@ -92,7 +94,7 @@ function orderBy(state: SearchState) {
   const tail = sql`store_id, condition_rank, group_key`;
   switch (state.sort) {
     case "price_desc": return sql`price DESC, ${tail}`;
-    case "name":       return sql`name, price, ${tail}`;
+    case "name":       return sql`COALESCE(flavor_name, name), price, ${tail}`;
     case "set":        return sql`released_at DESC, set_code, collector_number, price, ${tail}`;
     default:           return sql`price, ${tail}`;
   }
@@ -111,14 +113,47 @@ export async function searchListings(state: SearchState): Promise<SearchV2Result
   const q = state.q;
 
   // Same ranking as searchCards(), so the cap keeps the best name matches.
+  // The name that matched: one printed on a reskin, or the card's own.
+  const hit = sql`COALESCE(c.matched_flavor, c.name)`;
   const nameRank = sql`
     CASE
-      WHEN lower(c.name) = lower(${q})                          THEN 0
-      WHEN lower(c.name) LIKE lower(${escapeLike(q)}) || '%'    THEN 1
-      WHEN strpos(' ' || lower(c.name), ' ' || lower(${q})) > 0 THEN 2
+      WHEN lower(${hit}) = lower(${q})                          THEN 0
+      WHEN lower(${hit}) LIKE lower(${escapeLike(q)}) || '%'    THEN 1
+      WHEN strpos(' ' || lower(${hit}), ' ' || lower(${q})) > 0 THEN 2
       ELSE 3
     END,
-    word_similarity(${q}, c.name) DESC, length(c.name), c.name, c.id`;
+    word_similarity(${q}, ${hit}) DESC, length(${hit}), c.name, c.id`;
+
+  /**
+   * One candidate pass: cards whose name matches, then cards reached only through a reskin's
+   * printed name ("Godzilla" → Zilortha). Two indexed scans rather than one OR across both
+   * tables, which neither trigram index could serve.
+   */
+  const candidates = (matches: (column: Fragment) => Fragment, guard: Fragment) => sql`
+      SELECT c.id, c.slug, c.name, c.matched_flavor, row_number() OVER (ORDER BY ${nameRank}) AS rnk
+      FROM (
+        SELECT c.id, c.slug, c.name, NULL::text AS matched_flavor
+        FROM cards c
+        WHERE ${matches(sql`c.name`)}
+        UNION ALL
+        SELECT c.id, c.slug, c.name, r.flavor_name
+        FROM (
+          SELECT DISTINCT ON (p.card_id) p.card_id, p.flavor_name
+          FROM printings p
+          WHERE p.flavor_name IS NOT NULL AND ${matches(sql`p.flavor_name`)}
+          ORDER BY p.card_id, word_similarity(${q}, p.flavor_name) DESC, p.flavor_name
+        ) r
+        JOIN cards c ON c.id = r.card_id
+        WHERE NOT (${matches(sql`c.name`)})
+      ) c
+      WHERE ${guard}
+      ORDER BY ${nameRank}
+      LIMIT ${SEARCH_V2_CARD_CAP + 1}`;
+  const literal = candidates((column) => sql`${column} ILIKE ${"%" + escapeLike(q) + "%"}`, sql`TRUE`);
+  const similar = candidates(
+    (column) => sql`${q} <% ${column} AND word_similarity(${q}, ${column}) >= ${SEARCH_FUZZY_MIN_SIMILARITY}`,
+    sql`NOT EXISTS (SELECT 1 FROM lit)`,
+  );
 
   // count(*) in listings view: each listing is its own tile, so DISTINCT is wasted work.
   const tileCount = state.view === "listings" ? sql`count(*)` : sql`count(DISTINCT ${groupKey})`;
@@ -159,28 +194,15 @@ export async function searchListings(state: SearchState): Promise<SearchV2Result
     -- filter and skips the fuzzy scan entirely whenever lit has rows. Deciding on
     -- *cards* rather than on this page's tiles keeps every page and every filter
     -- combination of one query in the same mode.
-    WITH lit AS MATERIALIZED (
-      SELECT c.id, c.slug, c.name, row_number() OVER (ORDER BY ${nameRank}) AS rnk
-      FROM cards c
-      WHERE c.name ILIKE ${"%" + escapeLike(q) + "%"}
-      ORDER BY ${nameRank}
-      LIMIT ${SEARCH_V2_CARD_CAP + 1}
-    ),
-    fz AS MATERIALIZED (
-      SELECT c.id, c.slug, c.name, row_number() OVER (ORDER BY ${nameRank}) AS rnk
-      FROM cards c
-      WHERE NOT EXISTS (SELECT 1 FROM lit)
-        AND ${q} <% c.name AND word_similarity(${q}, c.name) >= ${SEARCH_FUZZY_MIN_SIMILARITY}
-      ORDER BY ${nameRank}
-      LIMIT ${SEARCH_V2_CARD_CAP + 1}
-    ),
+    WITH lit AS MATERIALIZED (${literal}),
+    fz AS MATERIALIZED (${similar}),
     cand AS (
       SELECT * FROM lit UNION ALL SELECT * FROM fz
     ),
     listings AS MATERIALIZED (
       SELECT
         sp.id::text AS listing_id,
-        c.id AS card_id, c.slug, c.name,
+        c.id AS card_id, c.slug, c.name, c.matched_flavor, p.flavor_name,
         p.id AS printing_id, p.set_code, p.set_name, p.collector_number, p.rarity,
         p.is_foil, p.finish, p.treatment, p.border_color, p.frame_effects, p.image_uri, p.released_at,
         sp.price_aud::numeric AS price, sp.shipping_aud, sp.condition, sp.url,
@@ -203,7 +225,9 @@ export async function searchListings(state: SearchState): Promise<SearchV2Result
     winners AS (
       SELECT DISTINCT ON (group_key) *
       FROM filtered
-      ORDER BY group_key, price, store_id, condition_rank, listing_id
+      -- Searched by a printed name, a card shows the printing that carries it if one is in
+      -- stock ("Godzilla" should show Godzilla); otherwise its cheapest listing.
+      ORDER BY group_key, (flavor_name = matched_flavor) IS TRUE DESC, price, store_id, condition_rank, listing_id
     ),
     pg AS (
       SELECT *, row_number() OVER (ORDER BY ${orderBy(state)}) AS ord
@@ -218,17 +242,17 @@ export async function searchListings(state: SearchState): Promise<SearchV2Result
     -- the DB weeks before any store lists them. Filters don't apply: they describe
     -- listings, and these have none.
     unlisted AS MATERIALIZED (
-      SELECT c.id, c.slug, c.name, c.rnk
+      SELECT c.id, c.slug, c.name, c.matched_flavor, c.rnk
       FROM cand c
       WHERE c.rnk <= ${SEARCH_V2_CARD_CAP}
         AND NOT EXISTS (SELECT 1 FROM listings l WHERE l.card_id = c.id)
     ),
     unlisted_page AS (
-      SELECT u.*, np.set_code, np.set_name, np.rarity, np.image_uri, np.released_at
+      SELECT u.*, np.flavor_name, np.set_code, np.set_name, np.rarity, np.image_uri, np.released_at
       FROM (SELECT * FROM unlisted ORDER BY rnk LIMIT ${SEARCH_V2_PAGE_SIZE}) u
       -- Newest printing: for an upcoming card, the set it's about to release in.
       LEFT JOIN LATERAL (
-        SELECT p.set_code, p.set_name, p.rarity, p.image_uri, p.released_at
+        SELECT p.flavor_name, p.set_code, p.set_name, p.rarity, p.image_uri, p.released_at
         FROM printings p
         WHERE p.card_id = u.id
         ORDER BY p.released_at DESC, p.is_foil, p.id
@@ -238,6 +262,7 @@ export async function searchListings(state: SearchState): Promise<SearchV2Result
     SELECT
       (SELECT json_agg(json_build_object(
           'key', group_key, 'card_id', card_id, 'slug', slug, 'name', name,
+          'flavor_name', flavor_name, 'matched_flavor', matched_flavor,
           'printing_id', printing_id, 'set_code', set_code, 'set_name', set_name,
           'collector_number', collector_number, 'rarity', rarity, 'is_foil', is_foil,
           'finish', finish, 'treatment', treatment, 'border_color', border_color,
@@ -255,7 +280,8 @@ export async function searchListings(state: SearchState): Promise<SearchV2Result
           'listings', count(*) FILTER (WHERE ${priceRange(state)})
         ) FROM listings WHERE ${facetPredicate(state)}) AS counts,
       (SELECT json_agg(json_build_object(
-          'card_id', id, 'slug', slug, 'name', name, 'set_code', set_code, 'set_name', set_name,
+          'card_id', id, 'slug', slug, 'name', name,
+          'flavor_name', flavor_name, 'matched_flavor', matched_flavor, 'set_code', set_code, 'set_name', set_name,
           'rarity', rarity, 'image_uri', image_uri, 'released_at', released_at,
           -- Sydney's date, not the server's: a set releases on the AU calendar day.
           'upcoming', released_at > (now() AT TIME ZONE 'Australia/Sydney')::date

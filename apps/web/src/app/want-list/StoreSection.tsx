@@ -4,6 +4,7 @@ import { useState } from "react";
 import { BuyLink } from "@/app/BuyLink";
 import { useWantList, type WantListItem } from "@/app/WantListContext";
 import { cardHref, fmtAUD, fmtCents, plural } from "@/lib/utils";
+import { cardNames } from "@/lib/card-names";
 import { CardThumb } from "@/app/CardThumb";
 import { track } from "@/lib/analytics";
 import { variantBadgeWithFoil } from "@/lib/variant-utils";
@@ -35,6 +36,7 @@ function CardRow({ item, planned }: { item: WantListItem; planned?: PlannedFlags
   const hover = useCardHover()(item.imageUri, item.isFoil);
   const qty = itemQty(item);
   const badge = variantBadgeWithFoil(item);
+  const names = cardNames(item.cardName, item.flavorName);
 
   function remove() {
     removeItem(item.id);
@@ -49,8 +51,9 @@ function CardRow({ item, planned }: { item: WantListItem; planned?: PlannedFlags
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <a href={cardHref(item.cardSlug, item.cardId)} className="font-medium text-cream hover:text-accent" {...hover}>
-              {item.cardName}
+              {names.primary}
             </a>
+            {names.secondary && <div className="text-xs text-cream-dim">{names.secondary}</div>}
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-cream-dim">
               <span className="sm:hidden">{item.setName}</span>
               {badge && <span className="text-accent-light">{badge}</span>}

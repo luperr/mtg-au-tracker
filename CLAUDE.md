@@ -395,6 +395,13 @@ Listing-grained search with a filter sidebar (store, set, condition, finish, tre
 - One statement returns tiles and facet counts; `listings` is MATERIALIZED so it is read once.
   Each facet group applies every filter except its own.
 - In-stock listings only. There is no stock filter until stores expose per-store quantities.
+- **Printed names.** `printings.flavor_name` is the name on a reskin (Godzilla, Star Trek; faces
+  joined with ` // `), filled by the Scryfall import. Search matches it through its own partial
+  trigram index, as a second scan rather than an `OR` with `cards.name`, and a card found that way
+  shows the printing carrying the name. Display goes through `cardNames()` (`lib/card-names.ts`):
+  printed name first, oracle name beneath. Ids, slugs, store matching and analytics stay on the
+  oracle name. On the want list it travels with the listing, like its art;
+  an imported card shows its primary art, so it keeps the oracle name.
 - Controls reuse the card page's vocabulary — `Dropdown`, `OptionItem`, `pillClass()` from
   `app/Dropdown.tsx` — so keep new filter UI on those rather than native inputs.
 - Finish filters on `printings.finish` (the printing id already carries it — no `store_prices.finish`).

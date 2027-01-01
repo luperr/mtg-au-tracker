@@ -9,6 +9,7 @@ export function offer(storeId: string, priceCents: number, o: Partial<Offer> = {
     printingId: "p1",
     setName: "Test Set",
     setCode: "tst",
+    flavorName: null,
     rarity: "common",
     isFoil: false,
     finish: "nonfoil",

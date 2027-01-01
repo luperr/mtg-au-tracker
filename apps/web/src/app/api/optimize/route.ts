@@ -50,6 +50,7 @@ export async function POST(request: NextRequest) {
           sp.url,
           p.set_name,
           p.set_code,
+          p.flavor_name,
           p.rarity,
           p.is_foil,
           p.finish,

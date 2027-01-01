@@ -7,11 +7,12 @@ import { MTG_CARD_ASPECT_RATIO } from "@/lib/config";
 import { facetValueLabel, DEFAULT_TREATMENT, type SearchView } from "@/lib/search-v2/params";
 import type { SearchTile, UnlistedCard } from "@/lib/search-v2/types";
 import { cardHref, fmtAUD } from "@/lib/utils";
+import { cardNames } from "@/lib/card-names";
 import { track } from "@/lib/analytics";
 import { CardImage } from "@/app/CardImage";
 
 /**
- * Adds the tile's own listing — the cheapest one in its group — straight from the
+ * Adds the tile's own listing straight from the
  * row, with no follow-up fetch: the query already returned everything a want-list
  * item needs. A card-view tile stands for the card, so it's added unlocked (any
  * printing); printing and listing tiles name a printing, so they lock to it.
@@ -27,6 +28,7 @@ function AddToWantListButton({ tile, view }: { tile: SearchTile; view: SearchVie
         printingId: tile.printing_id,
         setName: tile.set_name,
         setCode: tile.set_code,
+        flavorName: tile.flavor_name,
         rarity: tile.rarity,
         isFoil: tile.is_foil,
         finish: tile.finish,
@@ -65,6 +67,29 @@ function AddToWantListButton({ tile, view }: { tile: SearchTile; view: SearchVie
  */
 const TILE_SIZES = "(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 20vw";
 
+/**
+ * The tile's name, as printed on the art it shows. When the query only matched a name printed
+ * on another of the card's printings, that name is shown too, so the result explains itself.
+ */
+function TileName({ card, href, onClick }: {
+  card: Pick<SearchTile, "name" | "flavor_name" | "matched_flavor">;
+  href: string;
+  onClick: () => void;
+}) {
+  const { primary, secondary } = cardNames(card.name, card.flavor_name);
+  const beneath = card.matched_flavor && card.matched_flavor !== primary
+    ? `Also printed as ${card.matched_flavor}`
+    : secondary;
+  return (
+    <div className="min-w-0">
+      <a href={href} onClick={onClick} className="block text-xs font-medium text-cream line-clamp-2 sm:line-clamp-none sm:truncate hover:text-accent-light transition-colors" title={primary}>
+        {primary}
+      </a>
+      {beneath && <div className="text-[11px] leading-tight text-cream-dim line-clamp-2" title={beneath}>{beneath}</div>}
+    </div>
+  );
+}
+
 /** `priority`: an above-the-fold tile, loaded at once rather than lazily. */
 export function ListingTile({ tile, view, query, priority = false }: { tile: SearchTile; view: SearchView; query: string; priority?: boolean }) {
   const href = cardHref(tile.slug, tile.card_id, { q: query, printing: view === "card" ? undefined : tile.printing_id });
@@ -95,9 +120,7 @@ export function ListingTile({ tile, view, query, priority = false }: { tile: Sea
       </a>
 
       <div className="px-2 pt-1.5 pb-2 flex flex-col gap-1 flex-1">
-        <a href={href} onClick={onCardClick} className="text-xs font-medium text-cream line-clamp-2 sm:line-clamp-none sm:truncate hover:text-accent-light transition-colors" title={tile.name}>
-          {tile.name}
-        </a>
+        <TileName card={tile} href={href} onClick={onCardClick} />
 
         <div className="flex items-center gap-1 text-[11px] text-cream-dim min-w-0">
           <SetSymbol setCode={tile.set_code} setName={tile.set_name} rarity={tile.rarity} size={12} />
@@ -173,9 +196,7 @@ export function UnlistedTile({ card, query }: { card: UnlistedCard; query: strin
       </a>
 
       <div className="px-2 pt-1.5 pb-2 flex flex-col gap-1 flex-1">
-        <a href={href} onClick={onCardClick} className="text-xs font-medium text-cream line-clamp-2 sm:line-clamp-none sm:truncate hover:text-accent-light transition-colors" title={card.name}>
-          {card.name}
-        </a>
+        <TileName card={card} href={href} onClick={onCardClick} />
 
         {card.set_code && card.set_name && (
           <div className="flex items-center gap-1 text-[11px] text-cream-dim min-w-0">

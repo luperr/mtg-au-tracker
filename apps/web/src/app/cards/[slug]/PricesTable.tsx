@@ -64,6 +64,7 @@ function WantListButton({
             printingId: row.printing.id,
             setName: row.printing.setName,
             setCode: row.printing.setCode,
+            flavorName: row.printing.flavorName,
             rarity: row.printing.rarity,
             isFoil: row.printing.isFoil,
             finish: row.printing.finish,
@@ -117,6 +118,8 @@ export function PricesTable({
   const [sortBy, setSortBy] = useState<SortBy>("price_asc");
   const [page, setPage] = useState(0);
   const PAGE_SIZE = 10;
+  // With one printing the page heading already names it; the rows only need to tell several apart.
+  const showPrintedNames = printings.length > 1;
 
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -360,6 +363,9 @@ export function PricesTable({
                         )}
                       </span>
                     </div>
+                    {showPrintedNames && row.printing.flavorName && (
+                      <div className="text-xs text-cream-dim truncate">{row.printing.flavorName}</div>
+                    )}
                     {/* Line 2: Set info + stock + actions */}
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0 text-xs text-cream-dim">
@@ -448,6 +454,9 @@ export function PricesTable({
                               <span className="text-[10px] text-accent shrink-0 font-medium">{badge}</span>
                             )}
                           </div>
+                          {showPrintedNames && row.printing.flavorName && (
+                            <div className="text-xs text-cream-dim truncate max-w-[200px]" title={row.printing.flavorName}>{row.printing.flavorName}</div>
+                          )}
                         </td>
 
                         <td className="px-3 py-2.5 text-cream font-medium">{row.storeName}</td>

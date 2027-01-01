@@ -179,6 +179,7 @@ export function PrintingPicker({ item }: { item: WantListItem }) {
                           <span className="truncate">{p.setName} #{p.collectorNumber}</span>
                         </span>
                         <span className="block text-xs text-cream-dim">
+                          {p.flavorName && <>{p.flavorName} · </>}
                           {badge && <span className="text-accent-light">{badge} · </span>}
                           {plural(stores, "store")}
                         </span>
@@ -217,6 +218,7 @@ export function PrintingPicker({ item }: { item: WantListItem }) {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{p.setName} #{p.collectorNumber}</span>
                       <span className="block text-[11px] opacity-70">
+                        {p.flavorName && <>{p.flavorName} · </>}
                         {badge && <span className="text-accent-light">{badge} · </span>}
                         {plural(stores, "store")}
                       </span>

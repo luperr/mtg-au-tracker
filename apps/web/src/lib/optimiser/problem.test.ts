@@ -29,7 +29,7 @@ describe("toCents", () => {
 describe("offerFromRow", () => {
   it("converts prices to cents and keeps stock and variant", () => {
     const row: OfferRow = {
-      printing_id: "p1", card_id: "c1", set_name: "S", set_code: "s", rarity: "rare", is_foil: true, finish: null,
+      printing_id: "p1", card_id: "c1", set_name: "S", set_code: "s", flavor_name: null, rarity: "rare", is_foil: true, finish: null,
       border_color: null, frame_effects: [], image_uri: null, price_aud: "3.30", shipping_aud: "", condition: "NM",
       url: "u", store_id: "a", store_name: "A", stock_qty: 2, variant_id: "123",
     };

@@ -8,6 +8,8 @@ export type StoreListing = {
   printingId: string;
   setName: string;
   setCode: string;
+  /** The name printed on a reskin, null on a normal printing. */
+  flavorName: string | null;
   rarity: string;
   isFoil: boolean;
   finish: "nonfoil" | "foil" | "etched";
@@ -27,6 +29,7 @@ export type StoreListingRow = {
   printing_id: string;
   set_name: string;
   set_code: string;
+  flavor_name: string | null;
   rarity: string;
   is_foil: boolean;
   finish: string | null;
@@ -47,6 +50,7 @@ export function mapListingRow(row: StoreListingRow): StoreListing {
     printingId: row.printing_id,
     setName: row.set_name,
     setCode: row.set_code,
+    flavorName: row.flavor_name,
     rarity: row.rarity,
     isFoil: row.is_foil,
     finish: (row.finish ?? (row.is_foil ? "foil" : "nonfoil")) as StoreListing["finish"],

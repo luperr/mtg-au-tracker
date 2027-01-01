@@ -11,6 +11,10 @@ export type SearchTile = {
   card_id: string;
   slug: string | null;
   name: string;
+  /** The name printed on this tile's printing, when it's a reskin. */
+  flavor_name: string | null;
+  /** The printed name the query matched, when the card's own name didn't match. */
+  matched_flavor: string | null;
   printing_id: string;
   set_code: string;
   set_name: string;
@@ -42,6 +46,9 @@ export type UnlistedCard = {
   card_id: string;
   slug: string | null;
   name: string;
+  /** As on SearchTile; flavor_name is the shown printing's. */
+  flavor_name: string | null;
+  matched_flavor: string | null;
   set_code: string | null;
   set_name: string | null;
   rarity: string | null;

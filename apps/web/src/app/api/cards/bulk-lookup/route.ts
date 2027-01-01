@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import sql from "@/lib/db";
 import { withApiGuard } from "@/lib/api-helpers";
 import { createRateLimiter } from "@/lib/rate-limit";
+import { escapeLike } from "@/lib/search-v2/query";
 import { MAX_BULK_CARDS, MAX_CARD_QTY, RATE_LIMIT_BULK_LOOKUP_PER_MINUTE } from "@/lib/config";
 
 const checkRateLimit = createRateLimiter(RATE_LIMIT_BULK_LOOKUP_PER_MINUTE, 60 * 1000);
@@ -85,17 +86,10 @@ function rowToResult(inputName: string, qty: number, row: ResultRow): BulkLookup
 // ── Lookup helpers ────────────────────────────────────────────────────────────
 
 /**
- * The cheapest in-stock sell listing of one printing (set code + collector number)
- * or of any printing of a card name, or null. Set codes are stored lowercase
- * (Scryfall's), so the column is compared directly to keep printings_set_code_idx
- * usable. The image is the card's denormalised primary_image_uri, the art search shows.
+ * The cheapest in-stock sell listing matching `where`, or null. The image is the card's
+ * denormalised primary_image_uri, the art search shows.
  */
-async function cheapestListing(
-  by: { setCode: string; collectorNumber: string } | { name: string },
-): Promise<ResultRow | null> {
-  const where = "name" in by
-    ? sql`c.name ILIKE ${by.name}`
-    : sql`p.set_code = ${by.setCode.toLowerCase()} AND p.collector_number = ${by.collectorNumber}`;
+async function cheapestListing(where: ReturnType<typeof sql>): Promise<ResultRow | null> {
   const rows = await sql<ResultRow[]>`
     SELECT
       c.id AS card_id,
@@ -133,13 +127,17 @@ async function lookupBySetCollector(
   setCode: string,
   collectorNumber: string
 ): Promise<BulkLookupResult> {
-  const row = await cheapestListing({ setCode, collectorNumber });
+  // Set codes are stored lowercase (Scryfall's), so the column is compared directly to keep
+  // printings_set_code_idx usable.
+  const row = await cheapestListing(sql`p.set_code = ${setCode.toLowerCase()} AND p.collector_number = ${collectorNumber}`);
   return row ? rowToResult(inputName, qty, row) : lookupByName(inputName, qty);
 }
 
-/** Name match (ILIKE) — when no set/collector is given, or as the fallback above. */
+/** Name match (ILIKE), then a reskin's printed name — when no set/collector is given, or as the fallback above. */
 async function lookupByName(inputName: string, qty: number): Promise<BulkLookupResult> {
-  const row = await cheapestListing({ name: inputName.trim() });
+  const name = escapeLike(inputName.trim());
+  const row = await cheapestListing(sql`c.name ILIKE ${name}`)
+    ?? await cheapestListing(sql`p.flavor_name ILIKE ${name}`);
   if (row) return rowToResult(inputName, qty, row);
   return { inputName, qty, cardId: null, cardSlug: null, cardName: null, imageUri: null, cheapest: null };
 }

@@ -218,7 +218,7 @@ export class CardMatcher {
     // A hit whose name disagrees is held back rather than discarded: it only loses
     // if the name identifies some other card below. Listings titled by flavour name
     // alone ("Godzilla, King of the Monsters" for Zilortha) name nothing in the
-    // index — printings carry no flavor_name — so the collector number is then the
+    // index — it is built from oracle names — so the collector number is then the
     // best evidence we have.
     let disputedHit: string | null = null;
     if (resolvedSetCode && card.collectorNumber) {
