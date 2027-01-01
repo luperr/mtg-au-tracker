@@ -395,6 +395,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "moon_mtg", name: "Moon MTG", baseUrl: "https://moonmtg.com", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 6.00, shopify: { collectionHandle: "cards-in-stock" },
   },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "luna_cards", name: "Luna Cards", baseUrl: "https://www.lunacards.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: null, productType: "MTG Single" },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
