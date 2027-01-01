@@ -1,7 +1,7 @@
 /**
  * SKU parsing shared by all Shopify title-format parsers.
  *
- * Three known SKU formats used by AU Shopify MTG stores:
+ * Known SKU formats used by AU Shopify MTG stores:
  *
  * Format A — Good Games / Plenty of Games:
  *   {SET}-{COLLECTOR}-{LANG}-{FINISH}-{CONDITION_NUM}

@@ -147,19 +147,6 @@ export interface StandardTitleResult {
  */
 const PAREN_SET_COLLECTOR = /\(([A-Z0-9]{2,6})\s*[-#]\s*((?:[A-Z0-9]{2,5}-)?\d{1,4}[a-z]?)(?:\/\d+)?\)/i;
 
-/**
- * Chromatic style: "Karador, Ghost Chieftain 342/451 (Commander Masters)" and
- * "Krosan Tusker 302/451 (Commander Masters)  - Foil".
- * A standalone collector number between the card name and a trailing set
- * parenthetical. Greedy name group so the number binds to the LAST one before the
- * bracket — card names of their own can end in digits. Read before the dash rule,
- * which would otherwise take a trailing "- Foil" as the set name.
- * The List keeps the original printing's code ("VOC-86/5075"), and a set can carry
- * brackets of its own ("(Magic 2015 (M15))").
- */
-const COLLECTOR_BEFORE_SET_PAREN =
-  /^(.+)\s+((?:[A-Z0-9]{2,5}-)?\d{1,4}[a-z]?)(?:\/\d+)?\s+\(((?:[^()]|\([^()]*\))+)\)\s*(?:-\s*(.+?))?\s*$/;
-
 /** Trailing "- {Rarity} - {Finish}" segments Spellroo appends after the set name. */
 const TRAILING_RARITY_FINISH = new Set([
   "common", "uncommon", "rare", "mythic", "special", "land", "basic land",
@@ -174,23 +161,30 @@ const TRAILING_RARITY_FINISH = new Set([
 const FINISH_PREFIX = /^(?:(?:ETCHED )?FOIL|\[(?:Foil|Foil Etched|Etched Foil)\])\s+/;
 
 /**
- * Store title shapes that carry the same fields as the collector-before-set form
- * above, rewritten to it so one rule reads them all. Add a store's shape here
- * before reaching for a new titleFormat.
+ * Title shapes that carry a collector number and a set name. First match wins. Add a
+ * store's shape here before reaching for a new titleFormat.
  */
-const TITLE_REWRITES: [RegExp, string][] = [
+const COLLECTOR_AND_SET_SHAPES = [
   // Deck Forge: "Wary Thespian (235) (Foundations) (Foil)"
-  [/^(.+) \((\d{1,4}[a-z]?)\) \(((?:[^()]|\([^()]*\))+)\)(?: \(([^()]*foil[^()]*)\))?$/i, "$1 $2 ($3) - $4"],
+  /^(?<name>.+) \((?<collector>\d{1,4}[a-z]?)\) \((?<set>(?:[^()]|\([^()]*\))+)\)(?: \((?<finish>[^()]*foil[^()]*)\))?$/i,
   // Card Armada: "Ultron Drone 253 Common | Marvel Super Heroes"
-  [/^(.+?)(?: \(\))? (\d{1,4}[a-z]?) (?:common|uncommon|rare|mythic|mythic rare|land|special|promo) \| (.+)$/i, "$1 $2 ($3)"],
+  /^(?<name>.+?)(?: \(\))? (?<collector>\d{1,4}[a-z]?) (?:common|uncommon|rare|mythic|mythic rare|land|special|promo) \| (?<set>.+)$/i,
   // Jene's MTG: "Fury Sliver|Time Spiral|157", "Bloom Tender|The List|EVE-66",
   // "Cowabunga!|…|113 - FOIL | Traditional Foil"
-  [/^([^|]+?) ?\| ?([^|]+?) ?\| ?((?:[A-Z0-9]{2,5}-)?\d{1,4}[a-z]?)(?: ?[-|] ?(.+))?$/i, "$1 $3 ($2) - $4"],
+  /^(?<name>[^|]+?) ?\| ?(?<set>[^|]+?) ?\| ?(?<collector>(?:[A-Z0-9]{2,5}-)?\d{1,4}[a-z]?)(?: ?[-|] ?(?<finish>.+))?$/i,
+  // Chromatic and BinderPOS: "Krosan Tusker 302/451 (Commander Masters)  - Foil".
+  // Greedy name so the number binds to the LAST one before the bracket — card names of
+  // their own can end in digits. The List keeps the original printing's code
+  // ("VOC-86/5075"), and a set can carry its own brackets ("(Magic 2015 (M15))").
+  /^(?<name>.+)\s+(?<collector>(?:[A-Z0-9]{2,5}-)?\d{1,4}[a-z]?)(?:\/\d+)?\s+\((?<set>(?:[^()]|\([^()]*\))+)\)\s*(?:-\s*(?<finish>.+?))?\s*$/,
 ];
 
-function rewriteTitle(title: string): string {
-  const rewrite = TITLE_REWRITES.find(([shape]) => shape.test(title));
-  return rewrite ? title.replace(...rewrite).replace(/ - $/, "") : title;
+function matchCollectorAndSet(title: string): Record<string, string | undefined> | null {
+  for (const shape of COLLECTOR_AND_SET_SHAPES) {
+    const groups = shape.exec(title)?.groups;
+    if (groups) return groups;
+  }
+  return null;
 }
 
 /** Returns null when the product should be skipped entirely (unhandled variant type). */
@@ -202,8 +196,8 @@ export function parseStandardTitle(product: ShopifyProduct): StandardTitleResult
     const rest = product.title.slice(finishPrefix[0].length);
     const parsed = parseStandardTitle({ ...product, title: rest });
     // "FOIL Azorius Signet (Foil Etched) (SLD-286)" is etched — the prefix alone undersells it.
-    const etched = /etched/i.test(finishPrefix[0]) || /\bfoil etched\b|\betched foil\b/i.test(rest);
-    return parsed && { ...parsed, titleFinish: parsed.titleFinish ?? (etched ? "etched" : "foil") };
+    const etched = /\bfoil etched\b|\betched foil\b/i.test(rest);
+    return parsed && { ...parsed, titleFinish: parsed.titleFinish ?? (etched ? "etched" : finishFromText(finishPrefix[0])) };
   }
 
   const skuData = parseSkuData(product.variants[0]?.sku);
@@ -234,23 +228,21 @@ export function parseStandardTitle(product: ShopifyProduct): StandardTitleResult
     };
   }
 
-  // Standalone collector number before a trailing set parenthetical, e.g.
-  // "Karador, Ghost Chieftain 342/451 (Commander Masters)  - Foil".
-  const collectorBeforeSet = COLLECTOR_BEFORE_SET_PAREN.exec(rewriteTitle(product.title.trim()));
-  if (collectorBeforeSet && !skuData.setCode && !isTreatment(collectorBeforeSet[3])) {
-    // Only a suffix that names a finish overrides the variant axes; "- Near Mint"
-    // must leave them alone, so this stays null unless the title actually says so.
-    const suffix = collectorBeforeSet[4] ?? "";
-    const setName = collectorBeforeSet[3].trim();
+  // Read before the dash rule, which would otherwise take a trailing "- Foil" as the set name.
+  const shape = matchCollectorAndSet(product.title.trim());
+  if (shape?.name && shape.collector && shape.set && !skuData.setCode && !isTreatment(shape.set)) {
+    const setName = shape.set.trim();
     // Scryfall numbers promo-pack cards "165p"; some stores leave the letter off.
-    const promo = /^Promo Pack:/i.test(setName) && /\d$/.test(collectorBeforeSet[2]) ? "p" : "";
+    const promo = /^Promo Pack:/i.test(setName) && /\d$/.test(shape.collector) ? "p" : "";
     return {
-      cardName: collectorBeforeSet[1].trim(),
+      cardName: shape.name.trim(),
       setCode: null,
       setName,
-      collectorNumber: unpadCollector(collectorBeforeSet[2]) + promo,
+      collectorNumber: unpadCollector(shape.collector) + promo,
       skuFoil: skuData.isFoil,
-      titleFinish: finishFromText(suffix),
+      // Only a suffix that names a finish overrides the variant axes; "- Near Mint"
+      // must leave them alone, so this stays null unless the title actually says so.
+      titleFinish: finishFromText(shape.finish ?? ""),
     };
   }
 

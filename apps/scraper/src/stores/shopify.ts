@@ -141,6 +141,9 @@ function parseVariant(variant: ShopifyVariant, options: ShopifyOption[]): Parsed
     }
   }
 
+  // Moon MTG brackets it after the printing: "10E 240 [LP]".
+  conditionRaw = /\[([A-Z]+)\]$/.exec(variant.title)?.[1] ?? conditionRaw;
+
   // Some stores encode foil in the condition string: "Near Mint Foil"
   // Strip the foil suffix and treat as isFoil=true
   const foilSuffix = /\s+(?:-\s+)?foil$/i; // "Near Mint Foil", "Near Mint - Foil"
@@ -189,11 +192,9 @@ function isForeignTitle(title: string): boolean {
 
 /**
  * Moon MTG names the printing in the variant, under a bare card-name title:
- * "M3C 32 Foil", "PLST CSP-111", "10E 240 [LP]". The condition is read on its own, so a
- * played card is never taken as NM because the rest of its title is unusual.
+ * "M3C 32 Foil", "PLST CSP-111", "10E 240 [LP]".
  */
 const VARIANT_PRINTING = /^([A-Z0-9]{3,6}) ((?:[A-Z0-9]+-)?\d+[A-Za-z★]?)(?= |$)/;
-const VARIANT_CONDITION = /\[([A-Z]+)\]$/;
 
 // ── Product → ScrapedCard[] ───────────────────────────────────────────────────
 
@@ -298,8 +299,7 @@ export function mapProduct(product: ShopifyProduct, config: ShopifyStoreConfig):
     if (isNaN(priceNum) || priceNum <= 0) continue;
 
     const { condition, isFoil: variantFoil, finish: variantFinish } = parseVariant(variant, product.options);
-    const bracketed = VARIANT_CONDITION.exec(variant.title);
-    if (condition !== "NM" || (bracketed && normaliseCondition(bracketed[1]) !== "NM")) continue;
+    if (condition !== "NM") continue;
     const printing = VARIANT_PRINTING.exec(variant.title);
 
     // skuFoil comes from the first variant's SKU. Re-read it per variant: a product
@@ -423,8 +423,8 @@ export class ShopifyScraper extends BaseScraper {
    * than a configured threshold, so a store moves between tiers on its own as
    * its catalogue grows.
    *
-   * A store configured with no collection sells nothing but singles, so it skips
-   * straight to tier 3 with no product-type filter.
+   * A store configured with no collection skips straight to tier 3, filtered by its
+   * configured `productType` if it has one.
    */
   async *scrapeAll(): AsyncGenerator<ScrapedCard> {
     this.totalProducts = 0;

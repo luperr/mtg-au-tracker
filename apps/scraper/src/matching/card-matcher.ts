@@ -77,10 +77,9 @@ export class CardMatcher {
   // only the front face name without the back face.
   private frontFaceIndex = new Map<string, IndexEntry[]>();
 
-  // Set name → set code index built from the DB.
-  // Allows stores that provide a human-readable set name (Good Games) to benefit
-  // from set-based matching without a static alias table.
-  private setNameIndex = new Map<string, string>(); // normalizedSetName → setCode
+  // Normalised set name or set code → set code, built from the DB.
+  // Store spellings that differ from Scryfall's go through resolveSetName().
+  private setNameIndex = new Map<string, string>();
 
   /**
    * Load all printings from the DB and build both lookup indexes.

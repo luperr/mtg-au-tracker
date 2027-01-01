@@ -190,7 +190,7 @@ describe("parseStandardTitle — collector before a set parenthetical (Chromatic
 });
 
 
-describe("parseStandardTitle — shapes rewritten to collector-before-set", () => {
+describe("parseStandardTitle — store shapes with a collector and set", () => {
   it.each([
     // Deck Forge
     ["Wary Thespian (235) (Foundations) (Foil)", "Wary Thespian", "235", "Foundations", "foil"],

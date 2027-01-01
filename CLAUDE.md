@@ -666,8 +666,8 @@ in-stock catalogue with no `product_type` filter — which matters when, as ther
 holds each card's type line rather than a "singles" label. If the store sells other things too, add
 `productType` ("MTG Single") to walk just that type (Luna Cards, ManaCat).
 
-Unusual titles: add the shape to `TITLE_REWRITES` in `title-parsers/standard.ts` if it carries a name,
-collector number and set. A new `titleFormat` is for titles that can't be rewritten that way.
+Unusual titles: add the shape to `COLLECTOR_AND_SET_SHAPES` in `title-parsers/standard.ts` if it carries
+a name, collector number and set. A new `titleFormat` is for titles that don't.
 
 ## Adding a new CrystalCommerce store scraper
 

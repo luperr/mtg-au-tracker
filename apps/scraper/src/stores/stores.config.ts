@@ -17,14 +17,13 @@
 // one without also supplying registration-only fields (name, logoUrl, etc).
 export interface ShopifyStoreConfig {
   id: string;               // matches stores.id in DB (e.g. "good_games")
-  baseUrl: string;          // e.g. "https://tcg.goodgames.com.au"
-  // Shopify collection slug (e.g. "mtg-singles-all-products"). null when the
-  // store sells nothing but MTG singles and has no collection naming them —
-  // Shopify's virtual "all" collection isn't exposed to the Storefront API. The
-  // whole in-stock catalogue is then walked with no product-type filter.
+  baseUrl: string;          // e.g. "https://www.goodgames.com.au"
+  // Shopify collection slug (e.g. "mtg-singles-all-products"). null when no one
+  // collection holds the store's MTG singles — Shopify's virtual "all" collection
+  // isn't exposed to the Storefront API. The in-stock catalogue is then walked instead.
   collectionHandle: string | null;
-  // With collectionHandle null: the product type to walk, for a store that sells
-  // more than MTG singles but has no one collection holding them all.
+  // With collectionHandle null: the product type to walk. Omit only for a store that
+  // sells nothing but MTG singles.
   productType?: string;
   // Per-store product-title dialect. Omit for the default parser (SKU first,
   // then the title conventions in title-parsers/standard.ts). Each value maps to
