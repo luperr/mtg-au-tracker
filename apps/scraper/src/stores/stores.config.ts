@@ -360,6 +360,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "turn_order_games", name: "Turn Order Games", baseUrl: "https://www.turnordergames.com.au", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 6.00, shopify: { collectionHandle: "magic-the-gathering" },
   },
+  {
+    // Standard shipping $15, free over $250 (shipping policy, Jan 2027).
+    id: "wonderland_games", name: "Wonderland Games", baseUrl: "https://www.wonderlandgames.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 15.00, shopify: { collectionHandle: "mtg-singles-binderpos" },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
