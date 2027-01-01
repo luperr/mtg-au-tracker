@@ -400,6 +400,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
     id: "luna_cards", name: "Luna Cards", baseUrl: "https://www.lunacards.com.au", scraperEnabled: true, logoUrl: null,
     flatShippingAud: 6.00, shopify: { collectionHandle: null, productType: "MTG Single" },
   },
+  {
+    // No flat rate found (Jan 2027). $6 is an estimate.
+    id: "zen_collective", name: "Zen Collective", baseUrl: "https://zencollectiveshop.co", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 6.00, shopify: { collectionHandle: null, productType: "Magic: The Gathering TCG" },
+  },
   { id: "ebay_au", name: "eBay AU", baseUrl: "https://www.ebay.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: null },
 ];
 
