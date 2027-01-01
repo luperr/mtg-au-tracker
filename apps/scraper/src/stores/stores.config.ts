@@ -76,8 +76,9 @@ export interface StoreConfig {
 export const STORE_REGISTRY: StoreConfig[] = [
   { id: "mtg_mate", name: "MTG Mate", baseUrl: "https://www.mtgmate.com.au", scraperEnabled: true, logoUrl: null, flatShippingAud: 6.50 },
   {
-    id: "good_games", name: "Good Games", baseUrl: "https://tcg.goodgames.com.au", scraperEnabled: true, logoUrl: null,
-    flatShippingAud: 6.50, shopify: { collectionHandle: "mtg-singles-all-products" },
+    // Flat $9.50, free over $75 (shipping policy, Jan 2027). Singles moved here from tcg.goodgames.com.au in Oct 2026.
+    id: "good_games", name: "Good Games", baseUrl: "https://www.goodgames.com.au", scraperEnabled: true, logoUrl: null,
+    flatShippingAud: 9.50, shopify: { collectionHandle: null, productType: "Magic: The Gathering TCG" },
   },
   {
     id: "gameology", name: "Gameology", baseUrl: "https://www.gameology.com.au", scraperEnabled: true, logoUrl: null,
@@ -105,7 +106,8 @@ export const STORE_REGISTRY: StoreConfig[] = [
     flatShippingAud: 6.50, shopify: { collectionHandle: "magic-the-gathering-singles" },
   },
   {
-    id: "legends_and_collectables", name: "Legends & Collectables", baseUrl: "https://legendsandcollectables.com", scraperEnabled: true,
+    // Disabled Jan 2027: the singles collection is gone and no MTG single is in stock.
+    id: "legends_and_collectables", name: "Legends & Collectables", baseUrl: "https://www.legendsandcollectables.com", scraperEnabled: false,
     logoUrl: "https://www.legendsandcollectables.com/cdn/shop/files/Legends_and_collectables_logo_large.png?v=1651373462",
     flatShippingAud: 6.50, shopify: { collectionHandle: "mtg-singles-all-products" },
   },
@@ -135,10 +137,11 @@ export const STORE_REGISTRY: StoreConfig[] = [
   },
   {
     id: "tcg_singles", name: "TCG Singles", baseUrl: "https://tcgsingles.com.au", scraperEnabled: true, logoUrl: null,
-    flatShippingAud: 8.50, shopify: { collectionHandle: "mtg-singles-instock" },
+    flatShippingAud: 8.50, shopify: { collectionHandle: "all-magic-the-gathering" },
   },
   {
-    id: "chromatic_games", name: "Chromatic Games", baseUrl: "https://chromaticgamestcg.com.au", scraperEnabled: true, logoUrl: null,
+    // Disabled Jan 2027: moved from Shopify to Square, which no scraper here reads.
+    id: "chromatic_games", name: "Chromatic Games", baseUrl: "https://www.chromaticgames.com.au", scraperEnabled: false, logoUrl: null,
     flatShippingAud: 6.50, shopify: { collectionHandle: "mtg-singles-in-stock" },
   },
   {
